@@ -88,6 +88,10 @@ interface DragPreview {
   partIds: string[]
 }
 
+type PendingRecentering =
+  | { kind: 'add-relative' }
+  | { kind: 'move-person'; personId: string }
+
 type PersonDateFields = {
   birth: PartialDateParts
   death: PartialDateParts
@@ -139,6 +143,7 @@ export default function TreeView({
   const canvasRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ x: 0, y: 0, scale: 1 })
   const userMovedRef = useRef(false)
+  const pendingRecenteringRef = useRef<PendingRecentering | null>(null)
   const pointerMovedRef = useRef(false)
   const previousTreeRef = useRef<FamilyTree | null>(null)
   const previousOrientationRef = useRef<LayoutOrientation>(orientation)
@@ -247,6 +252,10 @@ export default function TreeView({
         request.centers,
       )
       if (result === tree) return
+      pendingRecenteringRef.current = {
+        kind: 'move-person',
+        personId: request.personId,
+      }
       onMovePerson(result, request.personId)
       const moved = result.nodes.find(({ id }) => id === request.personId)
       setMoveAnnouncement(
@@ -474,15 +483,46 @@ export default function TreeView({
     return true
   }, [cardWidth, layout.positions, selectedId])
 
+  const centerPerson = useCallback(
+    (personId: string) => {
+      const canvas = canvasRef.current
+      const point = layout.positions[personId]
+      if (!canvas || !point) return false
+      const { width, height } = canvas.getBoundingClientRect()
+      setViewport((current) => ({
+        ...current,
+        x: width / 2 - (point.x + cardWidth / 2) * current.scale,
+        y:
+          height / 2 -
+          (point.y + LAYOUT_SPACING.cardHeight / 2) * current.scale,
+      }))
+      return true
+    },
+    [cardWidth, layout.positions],
+  )
+
   useEffect(() => {
     if (tree !== previousTreeRef.current) {
+      const pendingRecentering = pendingRecenteringRef.current
+      if (pendingRecentering) {
+        const targetId =
+          pendingRecentering.kind === 'move-person'
+            ? pendingRecentering.personId
+            : selectedId
+        pendingRecenteringRef.current = null
+        if (targetId && centerPerson(targetId)) {
+          previousTreeRef.current = tree
+          userMovedRef.current = true
+          return
+        }
+      }
       if (!(previousTreeRef.current && userMovedRef.current && keepSelectedVisible())) {
         fitToScreen()
       }
       previousTreeRef.current = tree
       userMovedRef.current = false
     }
-  }, [tree, fitToScreen, keepSelectedVisible])
+  }, [centerPerson, tree, fitToScreen, keepSelectedVisible, selectedId])
 
   useEffect(() => {
     if (previousOrientationRef.current === orientation) return
@@ -700,6 +740,7 @@ export default function TreeView({
           ? buildPartialDate(weddingDateFields)
           : undefined,
       )
+      pendingRecenteringRef.current = { kind: 'add-relative' }
     } catch (error) {
       if (!(error instanceof TreeOperationError)) throw error
       if (error.code === 'missingConnectionChoice') {

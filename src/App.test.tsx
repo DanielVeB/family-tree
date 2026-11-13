@@ -1393,6 +1393,64 @@ describe('edit and delete people', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByText('Move undone')).toBeInTheDocument()
   })
+
+  it('preserves zoom and recenters on the moved person', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const tree = JSON.stringify({
+      version: 1,
+      nodes: [
+        {
+          id: 'anna',
+          data: { firstName: 'Anna' },
+          metaData: { layer: 0, order: 0 },
+        },
+        {
+          id: 'jan',
+          data: { firstName: 'Jan' },
+          metaData: { layer: 0, order: 1 },
+        },
+      ],
+      edges: [{ from: 'anna', to: 'jan', type: 'sibling' }],
+    })
+    const input =
+      document.querySelector<HTMLInputElement>('input[type="file"]')!
+    fireEvent.change(input, { target: { files: [makeFile(tree)] } })
+    const anna = await screen.findByRole('button', { name: 'Anna' })
+    setTreeCanvasBounds(900, 600)
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const beforeMove = getTreeViewportTransform()
+
+    fireEvent.keyDown(anna, { key: 'ArrowRight', altKey: true })
+    await screen.findByText('Moved Anna')
+
+    await waitFor(() => {
+      const afterMove = getTreeViewportTransform()
+      expect(afterMove.scale).toBeCloseTo(beforeMove.scale, 5)
+      expectPersonCardCentered('Anna', afterMove, 900, 600, 200)
+    })
+  })
+
+  it('preserves zoom and recenters on the newly added relative', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startTree(user, 'Anna')
+    setTreeCanvasBounds(900, 600)
+    await user.click(screen.getByRole('button', { name: 'Anna' }))
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const beforeAdd = getTreeViewportTransform()
+
+    await user.click(screen.getByRole('button', { name: 'Add child' }))
+    await user.type(screen.getByLabelText('First name'), 'Mia')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('button', { name: 'Mia' })
+
+    await waitFor(() => {
+      const afterAdd = getTreeViewportTransform()
+      expect(afterAdd.scale).toBeCloseTo(beforeAdd.scale, 5)
+      expectPersonCardCentered('Mia', afterAdd, 900, 600, 200)
+    })
+  })
 })
 
 function makeFile(
@@ -1431,6 +1489,53 @@ function getCardPosition(name: string) {
     left: Number.parseFloat(card.style.left || '0'),
     top: Number.parseFloat(card.style.top || '0'),
   }
+}
+
+function setTreeCanvasBounds(width: number, height: number) {
+  const canvas = document.querySelector<HTMLElement>('.tree-canvas')
+  if (!canvas) throw new Error('Missing tree canvas')
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: width,
+    bottom: height,
+    width,
+    height,
+    toJSON() {
+      return {}
+    },
+  } as DOMRect)
+}
+
+function getTreeViewportTransform() {
+  const surface = document.querySelector<HTMLElement>('.tree-surface')
+  if (!surface) throw new Error('Missing tree surface')
+  const transform = surface.style.transform
+  const match = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/.exec(
+    transform,
+  )
+  if (!match) throw new Error(`Unexpected transform: ${transform}`)
+  return {
+    x: Number.parseFloat(match[1]!),
+    y: Number.parseFloat(match[2]!),
+    scale: Number.parseFloat(match[3]!),
+  }
+}
+
+function expectPersonCardCentered(
+  name: string,
+  viewport: { x: number; y: number; scale: number },
+  canvasWidth: number,
+  canvasHeight: number,
+  cardWidth: number,
+) {
+  const { left, top } = getCardPosition(name)
+  const centerX = viewport.x + (left + cardWidth / 2) * viewport.scale
+  const centerY = viewport.y + (top + 136 / 2) * viewport.scale
+  expect(centerX).toBeCloseTo(canvasWidth / 2, 5)
+  expect(centerY).toBeCloseTo(canvasHeight / 2, 5)
 }
 
 function getPersonActionButton(
