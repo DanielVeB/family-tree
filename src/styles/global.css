@@ -488,19 +488,24 @@ h1 {
 
 .person-card--dragging {
   z-index: 4;
-  opacity: 0.85;
+  opacity: 0.35;
 }
 
 .person-card--drag-connected {
   z-index: 3;
-  border: 2px solid var(--border-strong);
-  background: transparent;
-  opacity: 0.5;
-  color: transparent;
+  border-color: var(--border-strong);
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+  background: var(--tint-hover);
 }
 
-.person-card--drag-connected > * {
-  visibility: hidden;
+.person-card--drag-ghost {
+  z-index: 6;
+  border-color: var(--border-strong);
+  background: var(--offwhite);
+  pointer-events: none;
+  box-shadow: var(--shadow-focus);
+  opacity: 0.98;
 }
 
 .person-card__identity {
@@ -610,18 +615,6 @@ h1 {
 .drag-level-band--target {
   outline: 2px solid var(--ring);
   background: var(--tint-hover);
-}
-
-.drag-insertion-line {
-  position: absolute;
-  z-index: 5;
-  width: 2px;
-  border-radius: var(--radius-pill);
-  background: var(--ring);
-  pointer-events: none;
-  transition:
-    left 150ms ease,
-    top 150ms ease;
 }
 
 .person-card__avatar {

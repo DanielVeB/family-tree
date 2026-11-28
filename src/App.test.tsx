@@ -1431,6 +1431,76 @@ describe('edit and delete people', () => {
     })
   })
 
+  it('shows a dragged node preview and highlights other affected nodes', async () => {
+    render(<App />)
+    const tree = JSON.stringify({
+      version: 1,
+      nodes: [
+        {
+          id: 'person',
+          data: { firstName: 'Person' },
+          metaData: { layer: 0, order: 0 },
+        },
+        {
+          id: 'sibling',
+          data: { firstName: 'Sibling' },
+          metaData: { layer: 0, order: 1 },
+        },
+      ],
+      edges: [{ from: 'person', to: 'sibling', type: 'sibling' }],
+    })
+    const input =
+      document.querySelector<HTMLInputElement>('input[type="file"]')!
+    fireEvent.change(input, { target: { files: [makeFile(tree)] } })
+
+    const personButton = await screen.findByRole('button', { name: 'Person' })
+    const siblingCard = screen
+      .getByRole('button', { name: 'Sibling' })
+      .closest<HTMLElement>('.person-card')
+    const personCard = personButton.closest<HTMLElement>('.person-card')
+    if (!personCard || !siblingCard) {
+      throw new Error('Missing person cards for drag preview test')
+    }
+    setTreeCanvasBounds(900, 600)
+
+    const startLeft = Number.parseFloat(personCard.style.left)
+    const startTop = Number.parseFloat(personCard.style.top)
+    const startX = startLeft + 100
+    const startY = startTop + 68
+    const canvas = document.querySelector<HTMLElement>('.tree-canvas')
+    if (!canvas) throw new Error('Missing tree canvas')
+
+    fireEvent.pointerDown(personButton, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: startX,
+      clientY: startY,
+      buttons: 1,
+    })
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: startX + 320,
+      clientY: startY,
+      buttons: 1,
+    })
+
+    expect(document.querySelector('.person-card--drag-ghost')).toBeInTheDocument()
+    expect(siblingCard).toHaveClass('person-card--drag-connected')
+
+    fireEvent.pointerUp(canvas, {
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: startX + 320,
+      clientY: startY,
+    })
+    await screen.findByText('Moved Person')
+    await waitFor(() => {
+      expect(document.querySelector('.person-card--drag-ghost')).toBeNull()
+      expect(siblingCard).not.toHaveClass('person-card--drag-connected')
+    })
+  })
+
   it('preserves zoom and recenters on the newly added relative', async () => {
     const user = userEvent.setup()
     render(<App />)

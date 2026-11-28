@@ -86,6 +86,7 @@ interface DragPreview {
   dy: number
   availability: ReturnType<typeof getMoveLevelAvailability>
   partIds: string[]
+  affectedIds: string[]
 }
 
 type PendingRecentering =
@@ -350,6 +351,45 @@ export default function TreeView({
     setDrag(preview)
   }, [])
 
+  const getNodeCenters = useCallback(
+    () =>
+      Object.fromEntries(
+        tree.nodes.map((person) => [
+          person.id,
+          layout.cardCenters[person.id]
+            ? layout.cardCenters[person.id]!.x
+            : person.metaData.order,
+        ]),
+      ),
+    [layout.cardCenters, tree.nodes],
+  )
+
+  const getAffectedNodeIds = useCallback(
+    (previewTree: FamilyTree, draggedId: string) => {
+      const before = new Map(
+        tree.nodes.map((person) => [
+          person.id,
+          {
+            layer: person.metaData.layer,
+            order: person.metaData.order,
+          },
+        ]),
+      )
+      return previewTree.nodes
+        .filter((person) => {
+          if (person.id === draggedId) return false
+          const prior = before.get(person.id)
+          if (!prior) return false
+          return (
+            prior.layer !== person.metaData.layer ||
+            prior.order !== person.metaData.order
+          )
+        })
+        .map(({ id }) => id)
+    },
+    [tree.nodes],
+  )
+
   const startCardDrag = useCallback(
     (personId: string, pointerId: number, start: Point) => {
       const person = tree.nodes.find(({ id }) => id === personId)
@@ -370,6 +410,7 @@ export default function TreeView({
         dy: 0,
         availability: getMoveLevelAvailability(tree, personId),
         partIds,
+        affectedIds: [],
       }
       setDragPreview(preview)
       panStart.current = null
@@ -424,20 +465,25 @@ export default function TreeView({
                 (orientation === 'vertical' ? world.y : world.x),
             ),
         )[0]?.layer ?? current.targetLayer
+      const centers = getNodeCenters()
+      const previewTree = moveOne(tree, current.personId, targetLayer, world.x, centers)
       setDragPreview({
         ...current,
         pointer,
         targetLayer,
         dx: world.x - current.startWorld.x,
         dy: world.y - current.startWorld.y,
+        affectedIds: getAffectedNodeIds(previewTree, current.personId),
       })
     },
     [
       cardWidth,
+      getAffectedNodeIds,
+      getNodeCenters,
       layout.positions,
       orientation,
       setDragPreview,
-      tree.nodes,
+      tree,
       viewport.scale,
       viewport.x,
       viewport.y,
@@ -1026,8 +1072,6 @@ export default function TreeView({
         event.clientY < bounds.top ||
         event.clientY > bounds.bottom
       if (!outside) {
-        const pointer = pointerPosition(event)
-        const worldX = (pointer.x - viewport.x) / viewport.scale
         const selected = tree.nodes.find(({ id }) => id === activeDrag.personId)
         const availability = activeDrag.availability.find(
           ({ layer }) => layer === activeDrag.targetLayer,
@@ -1036,16 +1080,9 @@ export default function TreeView({
           requestMove({
             personId: activeDrag.personId,
             targetLayer: activeDrag.targetLayer,
-            dx: worldX - activeDrag.startWorld.x,
+            dx: activeDrag.dx,
             moveConnected: false,
-            centers: Object.fromEntries(
-              tree.nodes.map((person) => [
-                person.id,
-                layout.cardCenters[person.id]
-                  ? layout.cardCenters[person.id]!.x
-                  : person.metaData.order,
-              ]),
-            ),
+            centers: getNodeCenters(),
           })
         }
       }
@@ -1116,6 +1153,10 @@ export default function TreeView({
       closeDetail()
     }
   }
+
+  const draggedPerson = drag
+    ? tree.nodes.find(({ id }) => id === drag.personId)
+    : undefined
 
   return (
     <div
@@ -1230,7 +1271,7 @@ export default function TreeView({
                 width={cardWidth}
                 held={heldPersonId === person.id}
                 dragging={drag?.personId === person.id}
-                dragConnected={false}
+                dragConnected={drag?.affectedIds.includes(person.id) ?? false}
                 controls={
                   <InlineNodeControls
                     personId={person.id}
@@ -1296,55 +1337,24 @@ export default function TreeView({
               />
             )
           })}
-          {drag && (
-            <div
-              className="drag-insertion-line"
-              style={{
-                ...(orientation === 'vertical'
-                  ? {
-                      left:
-                        (drag.pointer.x - viewport.x) / viewport.scale -
-                        LAYOUT_SPACING.lineInset,
-                      top:
-                        (tree.nodes.find(
-                          (person) =>
-                            drag.partIds.includes(person.id) &&
-                            person.metaData.layer === drag.targetLayer,
-                        )
-                          ? layout.positions[
-                              tree.nodes.find(
-                                (person) =>
-                                  drag.partIds.includes(person.id) &&
-                                  person.metaData.layer === drag.targetLayer,
-                              )!.id
-                            ]!.y
-                          : 0) - 12,
-                      width: 2,
-                      height: LAYOUT_SPACING.cardHeight + 24,
-                    }
-                  : {
-                      left:
-                        (tree.nodes.find(
-                          (person) =>
-                            drag.partIds.includes(person.id) &&
-                            person.metaData.layer === drag.targetLayer,
-                        )
-                          ? layout.positions[
-                              tree.nodes.find(
-                                (person) =>
-                                  drag.partIds.includes(person.id) &&
-                                  person.metaData.layer === drag.targetLayer,
-                              )!.id
-                            ]!.x
-                          : 0) - 12,
-                      top:
-                        (drag.pointer.y - viewport.y) / viewport.scale -
-                        LAYOUT_SPACING.lineInset,
-                      width: cardWidth + 24,
-                      height: 2,
-                    }),
+          {drag && draggedPerson && (
+            <PersonCard
+              person={draggedPerson}
+              point={{
+                x: (drag.pointer.x - viewport.x) / viewport.scale - cardWidth / 2,
+                y:
+                  (drag.pointer.y - viewport.y) / viewport.scale -
+                  LAYOUT_SPACING.cardHeight / 2,
               }}
-              aria-hidden="true"
+              selected={false}
+              width={cardWidth}
+              held={false}
+              dragging={false}
+              dragConnected={false}
+              ghost
+              controls={null}
+              onSelect={() => {}}
+              onMoveDirection={() => {}}
             />
           )}
         </div>
@@ -1684,6 +1694,7 @@ function PersonCard({
   held,
   dragging,
   dragConnected,
+  ghost = false,
   controls,
   onSelect,
   onMoveDirection,
@@ -1695,6 +1706,7 @@ function PersonCard({
   held: boolean
   dragging: boolean
   dragConnected: boolean
+  ghost?: boolean
   controls: React.ReactNode
   onSelect: () => void
   onMoveDirection: (
@@ -1720,18 +1732,21 @@ function PersonCard({
   return (
     <div
       id={`person-${person.id}`}
-      className={`person-card${selected ? ' person-card--selected' : ''}${held ? ' person-card--held' : ''}${dragging ? ' person-card--dragging' : ''}${dragConnected ? ' person-card--drag-connected' : ''}`}
+      className={`person-card${selected ? ' person-card--selected' : ''}${held ? ' person-card--held' : ''}${dragging ? ' person-card--dragging' : ''}${dragConnected ? ' person-card--drag-connected' : ''}${ghost ? ' person-card--drag-ghost' : ''}`}
       style={{ left: point.x, top: point.y, width }}
       role="group"
-      aria-label={name}
-      onClick={onSelect}
+      aria-label={ghost ? undefined : name}
+      aria-hidden={ghost || undefined}
+      onClick={ghost ? undefined : onSelect}
     >
       <button
         type="button"
         className="person-card__identity"
-        aria-label={name}
-        aria-pressed={selected}
+        aria-label={ghost ? undefined : name}
+        aria-pressed={ghost ? undefined : selected}
+        tabIndex={ghost ? -1 : undefined}
         onKeyDown={(event) => {
+          if (ghost) return
           if (!event.altKey) return
           const direction = {
             ArrowUp: 'up',
@@ -1761,7 +1776,7 @@ function PersonCard({
           )}
         </span>
       </button>
-      {controls}
+      {!ghost && controls}
     </div>
   )
 }
