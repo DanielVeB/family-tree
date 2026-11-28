@@ -40,11 +40,13 @@ import {
 } from './io/googleDriveAuth'
 import {
   addFirstPerson,
+  addSpacerNode,
   addRelativeWithResult,
   appendSaveHistory,
   createEmptyTree,
   deletePerson,
   getDisplayName,
+  isSpacerNode,
   TreeOperationError,
   updateMarriageDate,
   updatePerson,
@@ -473,6 +475,20 @@ function App() {
     }
   }
 
+  function createSpacer(
+    selectedId: string,
+    side: 'left' | 'right',
+    centers: Record<string, number>,
+  ) {
+    const tree = addSpacerNode(state.tree, selectedId, side, centers)
+    clearToast()
+    dispatch({
+      type: 'add-relative',
+      tree,
+      selectedId: tree.nodes[tree.nodes.length - 1]!.id,
+    })
+  }
+
   function editPerson(personId: string, name: PersonName): boolean {
     const tree = updatePerson(state.tree, personId, name)
     if (tree === state.tree) return false
@@ -509,7 +525,9 @@ function App() {
   function removePerson(personId: string) {
     const person = state.tree.nodes.find(({ id }) => id === personId)
     if (!person) throw new TreeOperationError('unknownPerson')
-    const name = getDisplayName(person)
+    const name = isSpacerNode(person)
+      ? t('spacer.nodeLabel')
+      : getDisplayName(person)
     const tree = deletePerson(state.tree, personId)
     clearToast()
     focusAfterTreeActionRef.current = 'delete'
@@ -549,7 +567,13 @@ function App() {
     if (!person) throw new TreeOperationError('unknownPerson')
     clearToast()
     dispatch({ type: 'move-person', tree })
-    showToast({ kind: 'move', name: getDisplayName(person) }, 10_000)
+    showToast(
+      {
+        kind: 'move',
+        name: isSpacerNode(person) ? t('spacer.nodeLabel') : getDisplayName(person),
+      },
+      10_000,
+    )
   }
 
   function clearToast() {
@@ -1186,6 +1210,7 @@ function App() {
             selectedId={state.selectedId}
             onSelect={(selectedId) => dispatch({ type: 'select', selectedId })}
             onAddRelative={createRelative}
+            onAddSpacer={createSpacer}
             onUpdatePerson={editPerson}
             onUpdateMarriageDate={editMarriageDate}
             onDeletePerson={removePerson}

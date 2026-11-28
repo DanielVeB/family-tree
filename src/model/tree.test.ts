@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   addFirstPerson,
+  addSpacerNode,
   addRelative,
   createEmptyTree,
   getDisplayName,
+  getSiblingsOf,
+  isSpacerNode,
   TreeOperationError,
   TreeSchema,
   updateMarriageDate,
@@ -103,6 +106,39 @@ describe('family tree operations', () => {
       expect(selectedPerson.metaData.order).toBe(1 - newPersonOrder)
     },
   )
+
+  it('adds an empty spacer node on the chosen side and keeps it out of sibling semantics', () => {
+    let tree = addFirstPerson(createEmptyTree(), { firstName: 'First' })
+    const firstId = tree.nodes[0]!.id
+    tree = addRelative(
+      tree,
+      firstId,
+      'sibling',
+      { firstName: 'Second' },
+      undefined,
+      undefined,
+      'right',
+    )
+    const secondId = tree.nodes.find(({ data }) => data.firstName === 'Second')!.id
+
+    const withSpacer = addSpacerNode(tree, firstId, 'right')
+    const spacer = withSpacer.nodes.find(isSpacerNode)
+    const first = withSpacer.nodes.find(({ id }) => id === firstId)
+    const second = withSpacer.nodes.find(({ id }) => id === secondId)
+    expect(spacer).toBeDefined()
+    expect(spacer?.metaData.layer).toBe(0)
+    expect(spacer?.metaData.order).toBeGreaterThan(first?.metaData.order ?? 0)
+    expect(spacer?.metaData.order).toBeGreaterThan(second?.metaData.order ?? 0)
+    expect(
+      withSpacer.edges.some(
+        (edge) =>
+          edge.type === 'sibling' &&
+          ((edge.from === firstId && edge.to === spacer?.id) ||
+            (edge.from === spacer?.id && edge.to === firstId)),
+      ),
+    ).toBe(true)
+    expect(getSiblingsOf(withSpacer, firstId)).toEqual([secondId])
+  })
 
   it('inserts a relative without changing the order of another disconnected part', () => {
     let tree = addFirstPerson(createEmptyTree(), { firstName: 'First' })

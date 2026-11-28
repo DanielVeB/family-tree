@@ -1394,6 +1394,34 @@ describe('edit and delete people', () => {
     expect(await screen.findByText('Move undone')).toBeInTheDocument()
   })
 
+  it('adds and deletes an empty spacer node from move controls', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await startTree(user, 'Anna')
+    await user.click(await screen.findByRole('button', { name: 'Anna' }))
+    await user.click(getPersonActionButton('Anna', 'move'))
+    await user.click(
+      screen.getByRole('button', { name: 'Add empty node on the right' }),
+    )
+
+    const spacer = await screen.findByRole('button', { name: 'Empty node' })
+    const spacerCard = spacer.closest<HTMLElement>('.person-card')
+    expect(spacerCard).toHaveClass('person-card--spacer')
+
+    await user.click(spacer)
+    const spacerDelete = spacerCard?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Delete"]',
+    )
+    if (!spacerDelete) throw new Error('Missing spacer delete button')
+    await user.click(spacerDelete)
+    await user.click(getDeleteConfirmButton())
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: 'Empty node' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('preserves zoom and recenters on the moved person', async () => {
     const user = userEvent.setup()
     render(<App />)

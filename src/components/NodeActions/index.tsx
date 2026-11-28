@@ -297,6 +297,8 @@ interface InlineNodeControlsProps {
   onEdit: () => void
   onDelete: () => void
   onMoveOpen: () => void
+  onAddSpacer: (side: 'left' | 'right') => void
+  isSpacer: boolean
   moveDirection: (direction: 'up' | 'down' | 'left' | 'right') => void
 }
 
@@ -310,6 +312,8 @@ export function InlineNodeControls({
   onEdit,
   onDelete,
   onMoveOpen,
+  onAddSpacer,
+  isSpacer,
   moveDirection,
 }: InlineNodeControlsProps) {
   const { t } = useTranslation()
@@ -339,6 +343,41 @@ export function InlineNodeControls({
     ['left', '←', 'layers.left'],
     ['right', '→', 'layers.right'],
   ] as const
+  if (isSpacer) {
+    return (
+      <div
+        className="person-card__spacer-actions"
+        role="toolbar"
+        aria-label={t('nodeActions.groupLabel', { name: personName })}
+      >
+        <button
+          type="button"
+          className="icon-pill person-card__spacer-action"
+          aria-label={t('nodeActions.addSpacer')}
+          title={t('nodeActions.addSpacer')}
+          onClick={(event) => {
+            event.stopPropagation()
+            onAddSpacer('right')
+          }}
+        >
+          <span aria-hidden="true">+</span>
+        </button>
+        <button
+          type="button"
+          className="icon-pill person-card__spacer-action"
+          aria-label={t('nodeActions.delete')}
+          title={t('nodeActions.delete')}
+          onClick={(event) => {
+            event.stopPropagation()
+            onDelete()
+          }}
+        >
+          <span aria-hidden="true">⌫</span>
+        </button>
+      </div>
+    )
+  }
+
   const actionDefs = [
     { id: 'edit', label: t('nodeActions.edit'), icon: '✎', onClick: onEdit },
     {
@@ -441,6 +480,30 @@ export function InlineNodeControls({
                 </button>
               )
             })}
+          </div>
+          <div className="node-move-popover__row">
+            <button
+              type="button"
+              className="button button--ghost node-move-popover__spacer"
+              onClick={(event) => {
+                event.stopPropagation()
+                onAddSpacer('left')
+                setMoveOpen(false)
+              }}
+            >
+              {t('nodeActions.addSpacerLeft')}
+            </button>
+            <button
+              type="button"
+              className="button button--ghost node-move-popover__spacer"
+              onClick={(event) => {
+                event.stopPropagation()
+                onAddSpacer('right')
+                setMoveOpen(false)
+              }}
+            >
+              {t('nodeActions.addSpacerRight')}
+            </button>
           </div>
         </div>
       )}

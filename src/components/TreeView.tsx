@@ -35,6 +35,7 @@ import {
   getConnectionQuestions,
   getDefaultConnectionAnswers,
   getDisplayName,
+  isSpacerNode,
   getPartnersOf,
   getParentCount,
   moveOne,
@@ -65,6 +66,11 @@ interface TreeViewProps {
     centers: Record<string, number>,
     side?: 'left' | 'right',
     dateOfMarriage?: string,
+  ) => void
+  onAddSpacer: (
+    selectedId: string,
+    side: 'left' | 'right',
+    centers: Record<string, number>,
   ) => void
   onUpdatePerson: (personId: string, name: PersonName) => boolean
   onUpdateMarriageDate: (
@@ -112,6 +118,7 @@ export default function TreeView({
   selectedId,
   onSelect,
   onAddRelative,
+  onAddSpacer,
   onUpdatePerson,
   onUpdateMarriageDate,
   onDeletePerson,
@@ -223,7 +230,11 @@ export default function TreeView({
           (id === editingMarriage.from || id === editingMarriage.to),
       )
     : undefined
-  const selectedName = selectedPerson ? getDisplayName(selectedPerson) : ''
+  const selectedName = selectedPerson
+    ? isSpacerNode(selectedPerson)
+      ? t('spacer.nodeLabel')
+      : getDisplayName(selectedPerson)
+    : ''
   const selectedGender =
     genderMode === 'automatic' ? guessGender(firstName) : manualGender
   const connectionQuestions = useMemo(
@@ -238,6 +249,13 @@ export default function TreeView({
   const selectedLevels = selectedId
     ? getMoveLevelAvailability(tree, selectedId)
     : []
+  const spacerIds = useMemo(
+    () =>
+      new Set(
+        tree.nodes.filter((person) => isSpacerNode(person)).map(({ id }) => id),
+      ),
+    [tree.nodes],
+  )
   const applyMove = useCallback(
     (request: MoveRequest) => {
       const person = tree.nodes.find(({ id }) => id === request.personId)
@@ -809,6 +827,7 @@ export default function TreeView({
   }
 
   function openRelativeForm(kind: RelativeKind, side?: 'left' | 'right') {
+    if (selectedPerson && isSpacerNode(selectedPerson)) return
     if (kind === 'parent' && selectedHasTwoParents) return
     const questions = selectedId
       ? getConnectionQuestions(tree, selectedId, kind)
@@ -846,6 +865,20 @@ export default function TreeView({
       ...(dateOfBirth ? { dateOfBirth } : {}),
       ...(dateOfDeath ? { dateOfDeath } : {}),
     }
+  }
+
+  function addSpacer(side: 'left' | 'right', personId = selectedId ?? undefined) {
+    if (!personId || relativeForm || editing) return
+    const selected = tree.nodes.find(({ id }) => id === personId)
+    if (!selected) return
+    onAddSpacer(
+      personId,
+      side,
+      Object.fromEntries(
+        Object.entries(layout.cardCenters).map(([id, point]) => [id, point.x]),
+      ),
+    )
+    pendingRecenteringRef.current = { kind: 'add-relative' }
   }
 
   function validatePersonDates(): boolean {
@@ -1213,7 +1246,12 @@ export default function TreeView({
             height={layout.height}
             aria-hidden="true"
           >
-            {layout.edgePaths.map(
+            {layout.edgePaths
+              .filter(
+                ({ edge }) =>
+                  !spacerIds.has(edge.from) && !spacerIds.has(edge.to),
+              )
+              .map(
               ({ edge, path, people, dots, dateLabelPosition }, index) => {
                 const highlighted =
                   selectedId !== null && people.includes(selectedId)
@@ -1259,7 +1297,9 @@ export default function TreeView({
             const originalPoint = layout.positions[person.id]
             const point = originalPoint
             const personLevels = selectedId === person.id ? selectedLevels : []
-            const personName = getDisplayName(person)
+            const personName = isSpacerNode(person)
+              ? t('spacer.nodeLabel')
+              : getDisplayName(person)
             const row = peopleByLayer.get(person.metaData.layer) ?? []
             const rowIndex = row.indexOf(person.id)
             return (
@@ -1272,6 +1312,7 @@ export default function TreeView({
                 held={heldPersonId === person.id}
                 dragging={drag?.personId === person.id}
                 dragConnected={drag?.affectedIds.includes(person.id) ?? false}
+                isSpacer={isSpacerNode(person)}
                 controls={
                   <InlineNodeControls
                     personId={person.id}
@@ -1312,6 +1353,8 @@ export default function TreeView({
                     moveDirection={(direction) =>
                       moveDirection(direction, person.id)
                     }
+                    onAddSpacer={(side) => addSpacer(side, person.id)}
+                    isSpacer={isSpacerNode(person)}
                     onMoveOpen={() => onSelect(person.id)}
                   />
                 }
@@ -1352,6 +1395,7 @@ export default function TreeView({
               dragging={false}
               dragConnected={false}
               ghost
+              isSpacer={isSpacerNode(draggedPerson)}
               controls={null}
               onSelect={() => {}}
               onMoveDirection={() => {}}
@@ -1421,6 +1465,7 @@ export default function TreeView({
         !weddingDateChooser &&
         !editingMarriage &&
         !deletePreview &&
+        !isSpacerNode(selectedPerson) &&
         !drag && (
           <>
             <NodeActions
@@ -1695,6 +1740,7 @@ function PersonCard({
   dragging,
   dragConnected,
   ghost = false,
+  isSpacer = false,
   controls,
   onSelect,
   onMoveDirection,
@@ -1707,6 +1753,7 @@ function PersonCard({
   dragging: boolean
   dragConnected: boolean
   ghost?: boolean
+  isSpacer?: boolean
   controls: React.ReactNode
   onSelect: () => void
   onMoveDirection: (
@@ -1715,7 +1762,7 @@ function PersonCard({
   ) => void
 }) {
   const { t } = useTranslation()
-  const name = getDisplayName(person)
+  const name = isSpacer ? t('spacer.nodeLabel') : getDisplayName(person)
   const cardName = [person.data.firstName, person.data.lastName]
     .filter(Boolean)
     .join('\n')
@@ -1732,7 +1779,7 @@ function PersonCard({
   return (
     <div
       id={`person-${person.id}`}
-      className={`person-card${selected ? ' person-card--selected' : ''}${held ? ' person-card--held' : ''}${dragging ? ' person-card--dragging' : ''}${dragConnected ? ' person-card--drag-connected' : ''}${ghost ? ' person-card--drag-ghost' : ''}`}
+      className={`person-card${selected ? ' person-card--selected' : ''}${held ? ' person-card--held' : ''}${dragging ? ' person-card--dragging' : ''}${dragConnected ? ' person-card--drag-connected' : ''}${ghost ? ' person-card--drag-ghost' : ''}${isSpacer ? ' person-card--spacer' : ''}`}
       style={{ left: point.x, top: point.y, width }}
       role="group"
       aria-label={ghost ? undefined : name}
@@ -1762,19 +1809,25 @@ function PersonCard({
           )
         }}
       >
-        <span className="person-card__avatar" aria-hidden="true">
-          {initials}
-        </span>
-        <span className="person-card__copy">
-          <span className="person-card__name" title={name}>
-            {cardName}
-          </span>
-          {datesLine && (
-            <span className="person-card__dates" title={datesLine}>
-              {datesLine}
+        {isSpacer ? (
+          <span className="person-card__spacer-fill" aria-hidden="true" />
+        ) : (
+          <>
+            <span className="person-card__avatar" aria-hidden="true">
+              {initials}
             </span>
-          )}
-        </span>
+            <span className="person-card__copy">
+              <span className="person-card__name" title={name}>
+                {cardName}
+              </span>
+              {datesLine && (
+                <span className="person-card__dates" title={datesLine}>
+                  {datesLine}
+                </span>
+              )}
+            </span>
+          </>
+        )}
       </button>
       {!ghost && controls}
     </div>

@@ -195,6 +195,15 @@ export function getDisplayName(person: PersonNode): string {
     .join(' ')
 }
 
+export function isSpacerNode(person: PersonNode): boolean {
+  return (person.data as Record<string, unknown>).isSpacer === true
+}
+
+function isSpacerId(tree: FamilyTree, personId: string): boolean {
+  const person = tree.nodes.find(({ id }) => id === personId)
+  return person ? isSpacerNode(person) : false
+}
+
 export function getConnectedParts(tree: FamilyTree): string[][] {
   const adjacency = new Map(tree.nodes.map(({ id }) => [id, [] as string[]]))
   for (const edge of tree.edges) {
@@ -335,12 +344,14 @@ export interface ConnectionAnswers {
 export function getParentsOf(tree: FamilyTree, personId: string): string[] {
   return tree.edges
     .filter((edge) => edge.type === 'child' && edge.to === personId)
+    .filter(({ from }) => !isSpacerId(tree, from))
     .map((edge) => edge.from)
 }
 
 export function getChildrenOf(tree: FamilyTree, personId: string): string[] {
   return tree.edges
     .filter((edge) => edge.type === 'child' && edge.from === personId)
+    .filter(({ to }) => !isSpacerId(tree, to))
     .map((edge) => edge.to)
 }
 
@@ -350,7 +361,9 @@ export function getPartnersOf(tree: FamilyTree, personId: string): string[] {
     if (edge.type !== 'marriage') continue
     const other =
       edge.from === personId ? edge.to : edge.to === personId ? edge.from : null
-    if (other && !partners.includes(other)) partners.push(other)
+    if (!other || partners.includes(other)) continue
+    const partner = tree.nodes.find(({ id }) => id === other)
+    if (partner && !isSpacerNode(partner)) partners.push(other)
   }
   return partners
 }
@@ -412,14 +425,17 @@ export function getSiblingsOf(tree: FamilyTree, personId: string): string[] {
           : edge.to === personId
             ? edge.from
             : null
-      if (other && !siblings.includes(other)) siblings.push(other)
+      if (!other || siblings.includes(other)) continue
+      const sibling = tree.nodes.find(({ id }) => id === other)
+      if (sibling && !isSpacerNode(sibling)) siblings.push(other)
     } else if (
       edge.type === 'child' &&
       parents.has(edge.from) &&
       edge.to !== personId &&
       !siblings.includes(edge.to)
     ) {
-      siblings.push(edge.to)
+      const sibling = tree.nodes.find(({ id }) => id === edge.to)
+      if (sibling && !isSpacerNode(sibling)) siblings.push(edge.to)
     }
   }
   return siblings
@@ -857,6 +873,50 @@ export function addRelativeWithResult(
   const levelsRecalculated = hasLayerViolation(result)
   if (levelsRecalculated) result = assignLayers(result)
   return { tree: result, levelsRecalculated }
+}
+
+export function addSpacerNode(
+  tree: FamilyTree,
+  selectedId: string,
+  side: 'left' | 'right',
+  centers?: Record<string, number>,
+): FamilyTree {
+  if (!tree.nodes.some((node) => node.id === selectedId)) {
+    throw new TreeOperationError('unknownPerson')
+  }
+  const person = makePerson({ firstName: 'Spacer' })
+  if (tree.nodes.some((node) => node.id === person.id)) {
+    throw new TreeOperationError('duplicateNode')
+  }
+  const selected = getPerson(tree, selectedId)!
+  const layer = selected.metaData.layer
+  const insertionOrder = getRelativeInsertionOrder(
+    tree,
+    selectedId,
+    'sibling',
+    layer,
+    [],
+    centers,
+    side,
+  )
+  const nodes = insertPersonAtOrder(
+    tree,
+    {
+      ...person,
+      data: {
+        ...person.data,
+        isSpacer: true,
+      },
+    },
+    layer,
+    insertionOrder,
+    selectedId,
+  )
+  return {
+    ...tree,
+    nodes,
+    edges: [...tree.edges, { from: selectedId, to: person.id, type: 'sibling' }],
+  }
 }
 
 export interface MoveLevelAvailability {
