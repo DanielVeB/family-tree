@@ -351,7 +351,7 @@ describe('start tree and add a relative', () => {
       document.querySelector<HTMLInputElement>('input[type="file"]')!
     fireEvent.change(input, { target: { files: [makeFile(oldTree)] } })
     await user.click(await screen.findByRole('button', { name: 'Marek' }))
-    await user.click(getPersonActionButton('Marek', 'edit'))
+    await user.click(getPersonActionButton('Marek', 'info'))
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked()
     expect(
       screen.getByText('Chosen from the first name. You can change it.'),
@@ -359,9 +359,9 @@ describe('start tree and add a relative', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('Loaded from file')).toBeInTheDocument()
 
-    await user.click(getPersonActionButton('Marek', 'edit'))
+    await user.click(getPersonActionButton('Marek', 'info'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await user.click(getPersonActionButton('Marek', 'edit'))
+    await user.click(getPersonActionButton('Marek', 'info'))
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked()
     expect(
       screen.getByText('Chosen from the first name. You can change it.'),
@@ -433,7 +433,7 @@ describe('start tree and add a relative', () => {
     fireEvent.change(input, { target: { files: [makeFile(tree)] } })
     const jan = await screen.findByRole('button', { name: 'Jan' })
     await user.click(jan)
-    await user.click(getPersonActionButton('Jan', 'edit'))
+    await user.click(getPersonActionButton('Jan', 'info'))
     expect(screen.getByRole('radio', { name: 'Female' })).toBeChecked()
     expect(
       screen.queryByText('Chosen from the first name. You can change it.'),
@@ -452,7 +452,7 @@ describe('start tree and add a relative', () => {
     expect(screen.getByRole('button', { name: 'Jan' })).toBeInTheDocument()
     expect(screen.getByText('b. 1948')).toBeInTheDocument()
 
-    await user.click(getPersonActionButton('Jan', 'edit'))
+    await user.click(getPersonActionButton('Jan', 'info'))
     expect(screen.getByLabelText('First name')).toHaveValue('Jan')
     expect(document.getElementById('person-date-birth-year')).toHaveValue(
       '1948',
@@ -1036,7 +1036,7 @@ describe('start tree and add a relative', () => {
     await user.keyboard('{Enter}')
 
     await user.click(screen.getByRole('button', { name: 'Anna' }))
-    await user.click(getPersonActionButton('Anna', 'delete'))
+    await openDeleteDialogFromInfo(user, 'Anna')
     await user.click(getDeleteConfirmButton())
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
     const newFirstName = screen.getByLabelText('First name')
@@ -1104,11 +1104,11 @@ describe('edit and delete people', () => {
     await user.click(screen.getByRole('button', { name: 'Anna Testowa' }))
     expect(screen.getByText('Not exported yet')).toBeInTheDocument()
 
-    expect(getPersonActionButton('Anna Testowa', 'edit')).toHaveAttribute(
+    expect(getPersonActionButton('Anna Testowa', 'info')).toHaveAttribute(
       'title',
-      'Edit',
+      'Info',
     )
-    await user.click(getPersonActionButton('Anna Testowa', 'edit'))
+    await user.click(getPersonActionButton('Anna Testowa', 'info'))
     const firstName = screen.getByLabelText('First name')
     expect(firstName).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -1116,7 +1116,7 @@ describe('edit and delete people', () => {
     expect(screen.getByRole('button', { name: 'Anna Testowa' })).toBeVisible()
     expect(screen.getByText('Changes not exported')).toBeInTheDocument()
 
-    await user.click(getPersonActionButton('Anna Testowa', 'edit'))
+    await user.click(getPersonActionButton('Anna Testowa', 'info'))
     await user.clear(screen.getByLabelText('First name'))
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -1176,11 +1176,8 @@ describe('edit and delete people', () => {
     )
     await screen.findByRole('dialog', { name: 'Name your file' })
     await user.click(screen.getByRole('button', { name: 'Export' }))
-    await user.click(getPersonActionButton('Anna', 'delete'))
-    expect(getPersonActionButton('Anna', 'delete')).toHaveAttribute(
-      'title',
-      'Delete',
-    )
+    await openDeleteDialogFromInfo(user, 'Anna')
+    expect(getPersonActionButton('Anna', 'info')).toHaveAttribute('title', 'Info')
     const dialog = screen.getByRole('alertdialog', { name: 'Delete Anna?' })
     expect(dialog).toHaveTextContent(
       '2 relationships will be removed along with this person.',
@@ -1192,10 +1189,10 @@ describe('edit and delete people', () => {
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
     await waitFor(() =>
-      expect(getPersonActionButton('Anna', 'delete')).toHaveFocus(),
+      expect(getPersonActionButton('Anna', 'info')).toHaveFocus(),
     )
 
-    await user.click(getPersonActionButton('Anna', 'delete'))
+    await openDeleteDialogFromInfo(user, 'Anna')
     await user.click(getDeleteConfirmButton())
     expect(screen.queryByRole('button', { name: 'Anna' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Mia' })).toBeInTheDocument()
@@ -1213,7 +1210,7 @@ describe('edit and delete people', () => {
     expect(screen.getByText(/^Exported at/)).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Restored Anna')
 
-    await user.click(getPersonActionButton('Anna', 'delete'))
+    await openDeleteDialogFromInfo(user, 'Anna')
     await user.click(getDeleteConfirmButton())
     await user.click(screen.getByRole('button', { name: 'Mia' }))
     await user.click(screen.getByRole('button', { name: 'Add child' }))
@@ -1229,13 +1226,13 @@ describe('edit and delete people', () => {
     await user.type(screen.getByLabelText('First name'), 'Jan')
     await user.click(screen.getByRole('button', { name: 'Create tree' }))
     await user.click(screen.getByRole('button', { name: 'Jan' }))
-    await user.click(getPersonActionButton('Jan', 'delete'))
+    await openDeleteDialogFromInfo(user, 'Jan')
     const onlyPersonDialog = screen.getByRole('alertdialog')
     expect(onlyPersonDialog).toHaveTextContent(
       'This is the only person in the tree. The tree will be empty afterwards.',
     )
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(getPersonActionButton('Jan', 'delete'))
+    await openDeleteDialogFromInfo(user, 'Jan')
     await user.click(getDeleteConfirmButton())
     expect(
       await screen.findByRole('heading', {
@@ -1280,7 +1277,7 @@ describe('edit and delete people', () => {
       document.querySelector<HTMLInputElement>('input[type="file"]')!
     fireEvent.change(input, { target: { files: [makeFile(splitTree)] } })
     await user.click(await screen.findByRole('button', { name: 'mia' }))
-    await user.click(getPersonActionButton('mia', 'delete'))
+    await openDeleteDialogFromInfo(user, 'mia')
     const dialog = screen.getByRole('alertdialog', { name: 'Delete mia?' })
     expect(dialog).toHaveTextContent(
       '2 relationships will be removed along with this person.',
@@ -1636,16 +1633,22 @@ function expectPersonCardCentered(
   expect(centerY).toBeCloseTo(canvasHeight / 2, 5)
 }
 
-function getPersonActionButton(
-  name: string,
-  action: 'edit' | 'delete' | 'move',
-) {
+function getPersonActionButton(name: string, action: 'info' | 'move') {
   const identity = screen.getByRole('button', { name })
   const button = identity
     .closest('.person-card')
     ?.querySelector<HTMLButtonElement>(`.person-card__control--${action}`)
   if (!button) throw new Error(`Missing ${action} action for ${name}`)
   return button
+}
+
+async function openDeleteDialogFromInfo(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
+  await user.click(screen.getByRole('button', { name }))
+  await user.click(getPersonActionButton(name, 'info'))
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
 }
 
 function getDeleteConfirmButton() {

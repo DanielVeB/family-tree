@@ -36,6 +36,9 @@ import {
   getDefaultConnectionAnswers,
   getDisplayName,
   isSpacerNode,
+  getParentsOf,
+  getChildrenOf,
+  getSiblingsOf,
   getPartnersOf,
   getParentCount,
   moveOne,
@@ -187,6 +190,10 @@ export default function TreeView({
     'left' | 'right' | undefined
   >()
   const [editing, setEditing] = useState(false)
+  const [showDeathDate, setShowDeathDate] = useState(false)
+  const [movePopoverOpenForId, setMovePopoverOpenForId] = useState<
+    string | null
+  >(null)
   const [deletePreview, setDeletePreview] = useState<DeletePreview | null>(null)
   const [editAnnounced, setEditAnnounced] = useState(false)
   const [firstName, setFirstName] = useState('')
@@ -217,6 +224,9 @@ export default function TreeView({
 
   const selectedPerson = tree.nodes.find((node) => node.id === selectedId)
   const selectedPartnerIds = selectedId ? getPartnersOf(tree, selectedId) : []
+  const selectedParentIds = selectedId ? getParentsOf(tree, selectedId) : []
+  const selectedChildIds = selectedId ? getChildrenOf(tree, selectedId) : []
+  const selectedSiblingIds = selectedId ? getSiblingsOf(tree, selectedId) : []
   const selectedPartnerEdges = tree.edges.filter(
     (edge) =>
       edge.type === 'marriage' &&
@@ -249,6 +259,7 @@ export default function TreeView({
   const selectedLevels = selectedId
     ? getMoveLevelAvailability(tree, selectedId)
     : []
+  const isMovePopoverOpen = selectedId !== null && movePopoverOpenForId === selectedId
   const spacerIds = useMemo(
     () =>
       new Set(
@@ -636,8 +647,10 @@ export default function TreeView({
     const closingId = selectedId
     setRelativeForm(null)
     setEditing(false)
+    setShowDeathDate(false)
     setWeddingDateChooser(false)
     setEditingMarriage(null)
+    setMovePopoverOpenForId(null)
     setDeletePreview(null)
     onSelect(null)
     if (closingId) {
@@ -649,10 +662,11 @@ export default function TreeView({
 
   const cancelEdit = useCallback(() => {
     setEditing(false)
+    setShowDeathDate(false)
     setFormError('')
     setFormErrorField(null)
     if (selectedId) {
-      window.requestAnimationFrame(() => focusPersonControl(selectedId, 'edit'))
+      window.requestAnimationFrame(() => focusPersonControl(selectedId, 'info'))
     }
   }, [selectedId])
 
@@ -739,12 +753,13 @@ export default function TreeView({
         ...getPersonDetails(),
       })
       setEditing(false)
+      setShowDeathDate(Boolean(selectedPerson.data.dateOfDeath))
       setFormError('')
       setFormErrorField(null)
       setEditAnnounced(changed)
       if (selectedId) {
         window.requestAnimationFrame(() =>
-          focusPersonControl(selectedId, 'edit'),
+          focusPersonControl(selectedId, 'info'),
         )
       }
     } catch (error) {
@@ -847,6 +862,7 @@ export default function TreeView({
     setWeddingDateChooser(false)
     setEditingMarriage(null)
     setEditing(false)
+    setShowDeathDate(false)
     setEditAnnounced(false)
     setRelativeSide(side)
     setRelativeForm(kind)
@@ -1321,11 +1337,12 @@ export default function TreeView({
                     selectedLevels={personLevels}
                     canMoveLeft={rowIndex > 0}
                     canMoveRight={rowIndex >= 0 && rowIndex < row.length - 1}
-                    onEdit={() => {
+                    onInfo={() => {
                       onSelect(person.id)
                       setRelativeForm(null)
                       setWeddingDateChooser(false)
                       setEditingMarriage(null)
+                      setMovePopoverOpenForId(null)
                       setFirstName(person.data.firstName)
                       setLastName(person.data.lastName ?? '')
                       setGenderMode(
@@ -1340,6 +1357,7 @@ export default function TreeView({
                         birth: parsePartialDate(person.data.dateOfBirth),
                         death: parsePartialDate(person.data.dateOfDeath),
                       })
+                      setShowDeathDate(Boolean(person.data.dateOfDeath))
                       setDateError(null)
                       setFormError('')
                       setFormErrorField(null)
@@ -1355,7 +1373,10 @@ export default function TreeView({
                     }
                     onAddSpacer={(side) => addSpacer(side, person.id)}
                     isSpacer={isSpacerNode(person)}
-                    onMoveOpen={() => onSelect(person.id)}
+                    onMoveToggle={(open) => {
+                      onSelect(person.id)
+                      setMovePopoverOpenForId(open ? person.id : null)
+                    }}
                   />
                 }
                 onSelect={() => {
@@ -1365,8 +1386,10 @@ export default function TreeView({
                   }
                   setRelativeForm(null)
                   setEditing(false)
+                  setShowDeathDate(false)
                   setWeddingDateChooser(false)
                   setEditingMarriage(null)
+                  setMovePopoverOpenForId(null)
                   setDeletePreview(null)
                   setFirstName('')
                   setLastName('')
@@ -1465,6 +1488,7 @@ export default function TreeView({
         !weddingDateChooser &&
         !editingMarriage &&
         !deletePreview &&
+        !isMovePopoverOpen &&
         !isSpacerNode(selectedPerson) &&
         !drag && (
           <>
@@ -1585,11 +1609,13 @@ export default function TreeView({
                 gender={selectedGender}
                 genderMode={genderMode}
                 dateFields={dateFields}
+                showDeathDate={showDeathDate}
                 dateError={dateError}
                 onGender={(gender) => {
                   setGenderMode('manual')
                   setManualGender(gender)
                 }}
+                onShowDeathDate={() => setShowDeathDate(true)}
                 onDateField={(group, field, value) => {
                   setDateFields((current) => ({
                     ...current,
@@ -1617,6 +1643,50 @@ export default function TreeView({
                 }}
                 onSubmit={submitEdit}
                 onCancel={cancelEdit}
+                onDelete={() => setDeletePreview(getDeletePreview(tree, selectedPerson.id))}
+                relationSections={[
+                  {
+                    title: t('partners'),
+                    names: selectedPartnerIds
+                      .map((id) => tree.nodes.find((person) => person.id === id))
+                      .filter((person): person is PersonNode => Boolean(person))
+                      .map((person) => getDisplayName(person)),
+                    action:
+                      selectedPartnerIds.length > 0 ? (
+                        <button
+                          className="button button--ghost detail-panel__section-action"
+                          type="button"
+                          onClick={() => {
+                            setEditing(false)
+                            setWeddingDateChooser(true)
+                          }}
+                        >
+                          {t('weddingDate.manage')}
+                        </button>
+                      ) : undefined,
+                  },
+                  {
+                    title: t('parents'),
+                    names: selectedParentIds
+                      .map((id) => tree.nodes.find((person) => person.id === id))
+                      .filter((person): person is PersonNode => Boolean(person))
+                      .map((person) => getDisplayName(person)),
+                  },
+                  {
+                    title: t('children'),
+                    names: selectedChildIds
+                      .map((id) => tree.nodes.find((person) => person.id === id))
+                      .filter((person): person is PersonNode => Boolean(person))
+                      .map((person) => getDisplayName(person)),
+                  },
+                  {
+                    title: t('siblings'),
+                    names: selectedSiblingIds
+                      .map((id) => tree.nodes.find((person) => person.id === id))
+                      .filter((person): person is PersonNode => Boolean(person))
+                      .map((person) => getDisplayName(person)),
+                  },
+                ]}
               />
             ) : weddingDateChooser ? (
               <section className="wedding-date-chooser">
@@ -1707,7 +1777,10 @@ export default function TreeView({
           onCancel={() => {
             setDeletePreview(null)
             window.requestAnimationFrame(() =>
-              focusPersonControl(selectedPerson.id, 'delete'),
+              focusPersonControl(
+                selectedPerson.id,
+                isSpacerNode(selectedPerson) ? 'identity' : 'info',
+              ),
             )
           }}
         />
@@ -1718,12 +1791,12 @@ export default function TreeView({
 
 function focusPersonControl(
   personId: string,
-  control: 'identity' | 'edit' | 'delete',
+  control: 'identity' | 'info' | 'move',
 ) {
   const className = {
     identity: 'person-card__identity',
-    edit: 'person-card__control--edit',
-    delete: 'person-card__control--delete',
+    info: 'person-card__control--info',
+    move: 'person-card__control--move',
   }[control]
   document
     .getElementById(`person-${personId}`)
@@ -1851,6 +1924,7 @@ interface PersonFieldsProps {
   gender: Gender | undefined
   genderMode: 'automatic' | 'manual'
   dateFields: PersonDateFields
+  showDeathDate?: boolean
   dateError: DateError | null
   error: string
   errorField: 'firstName' | 'lastName' | null
@@ -1858,6 +1932,7 @@ interface PersonFieldsProps {
   onFirstName: (value: string) => void
   onLastName: (value: string) => void
   onGender: (gender: Gender) => void
+  onShowDeathDate?: () => void
   onDateField: (
     group: 'birth' | 'death',
     field: keyof PartialDateParts,
@@ -1980,6 +2055,7 @@ function PersonFields({
   gender,
   genderMode,
   dateFields,
+  showDeathDate = true,
   dateError,
   error,
   errorField,
@@ -1987,14 +2063,17 @@ function PersonFields({
   onFirstName,
   onLastName,
   onGender,
+  onShowDeathDate,
   onDateField,
   onDateBlur,
 }: PersonFieldsProps) {
   const { t } = useTranslation()
-  const dateGroups = [
-    { key: 'birth', label: t('person.birth.label') },
-    { key: 'death', label: t('person.death.label') },
-  ] as const
+  const dateGroups = showDeathDate
+    ? ([
+        { key: 'birth', label: t('person.birth.label') },
+        { key: 'death', label: t('person.death.label') },
+      ] as const)
+    : ([{ key: 'birth', label: t('person.birth.label') }] as const)
   const dateParts = [
     { key: 'day', label: t('person.date.day'), maxLength: 2 },
     { key: 'month', label: t('person.date.month'), maxLength: 2 },
@@ -2113,6 +2192,15 @@ function PersonFields({
           </fieldset>
         )
       })}
+      {!showDeathDate && onShowDeathDate && (
+        <button
+          className="button button--ghost person-date__reveal-death"
+          type="button"
+          onClick={onShowDeathDate}
+        >
+          {t('person.death.add')}
+        </button>
+      )}
     </>
   )
 }
@@ -2120,10 +2208,14 @@ function PersonFields({
 function EditPersonForm({
   onSubmit,
   onCancel,
+  onDelete,
+  relationSections,
   ...fields
 }: PersonFieldsProps & {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onCancel: () => void
+  onDelete: () => void
+  relationSections: Array<{ title: string; names: string[]; action?: React.ReactNode }>
 }) {
   const { t } = useTranslation()
   return (
@@ -2131,6 +2223,23 @@ function EditPersonForm({
       <h2 className="detail-panel__form-title">{t('editPersonTitle')}</h2>
       <form className="relative-form" onSubmit={onSubmit} noValidate>
         <PersonFields {...fields} />
+        <div className="relations">
+          {relationSections.map((section) => (
+            <div className="relations__group" key={section.title}>
+              <h3>{section.title}</h3>
+              {section.names.length > 0 ? (
+                <ul>
+                  {section.names.map((name, index) => (
+                    <li key={`${section.title}-${name}-${index}`}>{name}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="relative-action-hint">{t('relation.none')}</p>
+              )}
+              {section.action}
+            </div>
+          ))}
+        </div>
         <div className="form-actions">
           <button className="button button--primary" type="submit">
             {t('save')}
@@ -2141,6 +2250,13 @@ function EditPersonForm({
             onClick={onCancel}
           >
             {t('cancel')}
+          </button>
+          <button
+            className="button button--ghost detail-panel__delete-button"
+            type="button"
+            onClick={onDelete}
+          >
+            {t('nodeActions.delete')}
           </button>
         </div>
         {fields.error && fields.errorField === null && (

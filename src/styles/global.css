@@ -754,6 +754,13 @@ h1 {
   pointer-events: auto;
 }
 
+.node-action-split-shell {
+  display: flex;
+  width: 44px;
+  height: 88px;
+  flex-direction: column;
+}
+
 .node-action-button-wrap {
   position: relative;
   width: 44px;
@@ -776,6 +783,28 @@ h1 {
 .node-action-button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.node-action-split {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--cream);
+  box-shadow: var(--shadow-inset);
+  color: var(--oak);
+  cursor: pointer;
+}
+
+.node-action-split__half--top {
+  border-radius: var(--radius-pill) var(--radius-pill) 0 0;
+  border-bottom: 0;
+}
+
+.node-action-split__half--bottom {
+  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
 }
 
 .node-move-popover {
@@ -960,6 +989,13 @@ h1 {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.detail-panel__section-action {
+  margin-top: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 14px;
 }
 
 .relative-actions {
@@ -1214,6 +1250,12 @@ h1 {
   margin: 4px 0 0;
 }
 
+.person-date__reveal-death {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
 .field__error {
   color: var(--oak);
   font-size: 14px;
@@ -1261,6 +1303,10 @@ h1 {
 
 .form-actions .button {
   flex: 1 1 120px;
+}
+
+.detail-panel__delete-button {
+  flex-basis: 100%;
 }
 
 .dialog-backdrop {

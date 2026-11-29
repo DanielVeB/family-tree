@@ -108,12 +108,8 @@ function RelativeIcon({ kind }: { kind: 'parent' | 'child' }) {
 const childrenMap: Record<string, ReactNode> = {
   'add-parent': <RelativeIcon kind="parent" />,
   'add-child': <RelativeIcon kind="child" />,
-  'add-sibling-left': '⇄',
-  'add-sibling-right': '⇄',
-  'add-partner-left': '♥',
-  'add-partner-right': '♥',
   'wedding-date': '▦',
-  edit: '✎',
+  info: 'ℹ',
   delete: '⌫',
   move: '✦',
 }
@@ -159,50 +155,6 @@ export function NodeActions({
       disabled: selectedHasTwoParents,
     },
     {
-      id: 'add-sibling-left',
-      kind: 'sibling' as const,
-      side: 'left' as const,
-      label: t('nodeActions.addSiblingLeft'),
-      tooltip: t('nodeActions.addSiblingLeft'),
-      placement: 'left' as const,
-      left: cardLeft - actionSize,
-      top: cardTop + cardHeight / 2 - actionSize - gap / 2,
-      disabled: false,
-    },
-    {
-      id: 'add-partner-left',
-      kind: 'partner' as const,
-      side: 'left' as const,
-      label: t('nodeActions.addPartnerLeft'),
-      tooltip: t('nodeActions.addPartnerLeft'),
-      placement: 'left' as const,
-      left: cardLeft - actionSize,
-      top: cardTop + cardHeight / 2 + gap / 2,
-      disabled: false,
-    },
-    {
-      id: 'add-sibling-right',
-      kind: 'sibling' as const,
-      side: 'right' as const,
-      label: t('nodeActions.addSiblingRight'),
-      tooltip: t('nodeActions.addSiblingRight'),
-      placement: 'right' as const,
-      left: cardLeft + cardWidth,
-      top: cardTop + cardHeight / 2 - actionSize - gap / 2,
-      disabled: false,
-    },
-    {
-      id: 'add-partner-right',
-      kind: 'partner' as const,
-      side: 'right' as const,
-      label: t('nodeActions.addPartnerRight'),
-      tooltip: t('nodeActions.addPartnerRight'),
-      placement: 'right' as const,
-      left: cardLeft + cardWidth,
-      top: cardTop + cardHeight / 2 + gap / 2,
-      disabled: false,
-    },
-    {
       id: 'add-child',
       kind: 'child' as const,
       label: t('nodeActions.addChild'),
@@ -211,6 +163,22 @@ export function NodeActions({
       left: cardLeft + cardWidth / 2 - actionSize / 2,
       top: cardTop + cardHeight + gap,
       disabled: false,
+    },
+  ]
+  const sideSplitButtons = [
+    {
+      side: 'left' as const,
+      left: cardLeft - actionSize,
+      top: cardTop + cardHeight / 2 - actionSize,
+      siblingLabel: t('nodeActions.addSiblingLeft'),
+      partnerLabel: t('nodeActions.addPartnerLeft'),
+    },
+    {
+      side: 'right' as const,
+      left: cardLeft + cardWidth,
+      top: cardTop + cardHeight / 2 - actionSize,
+      siblingLabel: t('nodeActions.addSiblingRight'),
+      partnerLabel: t('nodeActions.addPartnerRight'),
     },
   ]
 
@@ -259,6 +227,35 @@ export function NodeActions({
           </div>
         )
       })}
+      {sideSplitButtons.map((button) => (
+        <div
+          key={button.side}
+          className="node-action-button-shell node-action-split-shell"
+          style={{
+            left: button.left,
+            top: button.top,
+          }}
+        >
+          <button
+            type="button"
+            className="node-action-split node-action-split__half--top"
+            aria-label={button.siblingLabel}
+            title={button.siblingLabel}
+            onClick={() => onAddRelative('sibling', button.side)}
+          >
+            ⇄
+          </button>
+          <button
+            type="button"
+            className="node-action-split node-action-split__half--bottom"
+            aria-label={button.partnerLabel}
+            title={button.partnerLabel}
+            onClick={() => onAddRelative('partner', button.side)}
+          >
+            ♥
+          </button>
+        </div>
+      ))}
       {hasPartners && (
         <div
           className="node-action-button-shell"
@@ -294,9 +291,9 @@ interface InlineNodeControlsProps {
   }>
   canMoveLeft: boolean
   canMoveRight: boolean
-  onEdit: () => void
+  onInfo: () => void
   onDelete: () => void
-  onMoveOpen: () => void
+  onMoveToggle: (open: boolean) => void
   onAddSpacer: (side: 'left' | 'right') => void
   isSpacer: boolean
   moveDirection: (direction: 'up' | 'down' | 'left' | 'right') => void
@@ -309,9 +306,9 @@ export function InlineNodeControls({
   selectedLevels,
   canMoveLeft,
   canMoveRight,
-  onEdit,
+  onInfo,
   onDelete,
-  onMoveOpen,
+  onMoveToggle,
   onAddSpacer,
   isSpacer,
   moveDirection,
@@ -331,12 +328,13 @@ export function InlineNodeControls({
         !movePopoverRef.current?.contains(target)
       ) {
         setMoveOpen(false)
+        onMoveToggle(false)
       }
     }
     document.addEventListener('pointerdown', closeOnOutsidePointer)
     return () =>
       document.removeEventListener('pointerdown', closeOnOutsidePointer)
-  }, [moveOpen])
+  }, [moveOpen, onMoveToggle])
   const moveButtonDefs = [
     ['up', '↑', 'layers.up'],
     ['down', '↓', 'layers.down'],
@@ -379,20 +377,17 @@ export function InlineNodeControls({
   }
 
   const actionDefs = [
-    { id: 'edit', label: t('nodeActions.edit'), icon: '✎', onClick: onEdit },
-    {
-      id: 'delete',
-      label: t('nodeActions.delete'),
-      icon: '⌫',
-      onClick: onDelete,
-    },
+    { id: 'info', label: t('nodeActions.info'), icon: 'ℹ', onClick: onInfo },
     {
       id: 'move',
       label: t('nodeActions.move'),
       icon: '✦',
       onClick: () => {
-        onMoveOpen()
-        setMoveOpen((open) => !open)
+        setMoveOpen((open) => {
+          const next = !open
+          onMoveToggle(next)
+          return next
+        })
       },
     },
   ]
@@ -474,6 +469,7 @@ export function InlineNodeControls({
                     if (!enabled) return
                     moveDirection(direction)
                     setMoveOpen(false)
+                    onMoveToggle(false)
                   }}
                 >
                   <span aria-hidden="true">{icon}</span>
@@ -489,6 +485,7 @@ export function InlineNodeControls({
                 event.stopPropagation()
                 onAddSpacer('left')
                 setMoveOpen(false)
+                onMoveToggle(false)
               }}
             >
               {t('nodeActions.addSpacerLeft')}
@@ -500,6 +497,7 @@ export function InlineNodeControls({
                 event.stopPropagation()
                 onAddSpacer('right')
                 setMoveOpen(false)
+                onMoveToggle(false)
               }}
             >
               {t('nodeActions.addSpacerRight')}
