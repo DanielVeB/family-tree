@@ -663,16 +663,62 @@ export function updatePerson(
 }
 
 export function deletePerson(tree: FamilyTree, personId: string): FamilyTree {
-  if (!tree.nodes.some(({ id }) => id === personId)) {
+  const person = tree.nodes.find(({ id }) => id === personId)
+  if (!person) {
     throw new TreeOperationError('unknownPerson')
   }
+  const edgesWithoutDeleted = tree.edges.filter(
+    (edge) => edge.from !== personId && edge.to !== personId,
+  )
+  const bridgeEdges = isSpacerNode(person)
+    ? buildSpacerBridgeEdges(tree, personId, edgesWithoutDeleted)
+    : []
   return repairTreePositions({
     ...tree,
     nodes: tree.nodes.filter(({ id }) => id !== personId),
-    edges: tree.edges.filter(
-      (edge) => edge.from !== personId && edge.to !== personId,
-    ),
+    edges: [...edgesWithoutDeleted, ...bridgeEdges],
   })
+}
+
+function buildSpacerBridgeEdges(
+  tree: FamilyTree,
+  personId: string,
+  existingEdges: TreeEdge[],
+): TreeEdge[] {
+  const neighborIds = [
+    ...new Set(
+      tree.edges
+        .filter(
+          (edge) =>
+            edge.type === 'sibling' &&
+            (edge.from === personId || edge.to === personId),
+        )
+        .map((edge) => (edge.from === personId ? edge.to : edge.from)),
+    ),
+  ]
+  if (neighborIds.length < 2) return []
+
+  const creationOrder = new Map(tree.nodes.map(({ id }, index) => [id, index]))
+  const neighbors = tree.nodes
+    .filter(({ id }) => neighborIds.includes(id))
+    .sort(
+      (a, b) =>
+        a.metaData.layer - b.metaData.layer ||
+        a.metaData.order - b.metaData.order ||
+        (creationOrder.get(a.id) ?? 0) - (creationOrder.get(b.id) ?? 0),
+    )
+  const usedKeys = new Set(existingEdges.map(getEdgeKey))
+  const bridgeEdges: TreeEdge[] = []
+  for (let index = 0; index < neighbors.length - 1; index += 1) {
+    const from = neighbors[index]!.id
+    const to = neighbors[index + 1]!.id
+    const edge: TreeEdge = { from, to, type: 'sibling' }
+    const key = getEdgeKey(edge)
+    if (usedKeys.has(key)) continue
+    usedKeys.add(key)
+    bridgeEdges.push(edge)
+  }
+  return bridgeEdges
 }
 
 export interface DeletePreview {

@@ -224,6 +224,68 @@ describe('person deletion and connected parts', () => {
     expect(getConnectedParts(deleted)).toEqual([['person-mia', 'person-olek']])
   })
 
+  it('bridges neighbors when deleting a spacer between a person and another spacer', () => {
+    const tree = TreeSchema.parse({
+      version: 1,
+      nodes: [
+        {
+          id: 'a',
+          data: { firstName: 'A' },
+          metaData: { layer: 0, order: 0 },
+        },
+        {
+          id: 'b',
+          data: { firstName: 'Spacer B', isSpacer: true },
+          metaData: { layer: 0, order: 1 },
+        },
+        {
+          id: 'c',
+          data: { firstName: 'Spacer C', isSpacer: true },
+          metaData: { layer: 0, order: 2 },
+        },
+      ],
+      edges: [
+        { from: 'a', to: 'b', type: 'sibling' },
+        { from: 'b', to: 'c', type: 'sibling' },
+      ],
+    })
+    const deleted = deletePerson(tree, 'b')
+    expect(deleted.nodes.map(({ id }) => id)).toEqual(['a', 'c'])
+    expect(deleted.edges).toEqual([{ from: 'a', to: 'c', type: 'sibling' }])
+  })
+
+  it('bridges neighbors when deleting a spacer between two spacer nodes', () => {
+    const tree = TreeSchema.parse({
+      version: 1,
+      nodes: [
+        {
+          id: 'left',
+          data: { firstName: 'Spacer left', isSpacer: true },
+          metaData: { layer: 0, order: 0 },
+        },
+        {
+          id: 'mid',
+          data: { firstName: 'Spacer mid', isSpacer: true },
+          metaData: { layer: 0, order: 1 },
+        },
+        {
+          id: 'right',
+          data: { firstName: 'Spacer right', isSpacer: true },
+          metaData: { layer: 0, order: 2 },
+        },
+      ],
+      edges: [
+        { from: 'left', to: 'mid', type: 'sibling' },
+        { from: 'mid', to: 'right', type: 'sibling' },
+      ],
+    })
+    const deleted = deletePerson(tree, 'mid')
+    expect(deleted.nodes.map(({ id }) => id)).toEqual(['left', 'right'])
+    expect(deleted.edges).toEqual([
+      { from: 'left', to: 'right', type: 'sibling' },
+    ])
+  })
+
   it('previews the disconnected parts in the split-tree fixture', () => {
     const tree = TreeSchema.parse(deleteSplitFixture)
     expect(getDeletePreview(tree, 'person-mia')).toEqual({
