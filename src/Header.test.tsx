@@ -17,6 +17,7 @@ import validTreeFile from './io/fixtures/valid-tree.json?raw'
 describe('mobile header', () => {
   beforeEach(async () => {
     window.localStorage.clear()
+    window.localStorage.setItem('family-tree-view-mode', 'canvas')
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
       writable: true,

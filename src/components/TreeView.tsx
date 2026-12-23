@@ -10,12 +10,14 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import DeletePersonDialog from './DeletePersonDialog'
+import FocusedFamilyView from './FocusedFamilyView'
 import { DEATH_SYMBOL } from './dateSymbols'
 import { InlineNodeControls, NodeActions } from './NodeActions'
 import {
   computeLayout,
   LAYOUT_SPACING,
   type LayoutOrientation,
+  type LayoutResult,
   type Point,
 } from '../layout/computeLayout'
 import {
@@ -58,6 +60,8 @@ import {
 
 interface TreeViewProps {
   tree: FamilyTree
+  viewMode: 'focused' | 'canvas'
+  onChangeViewMode: (mode: 'focused' | 'canvas') => void
   orientation: LayoutOrientation
   onChangeOrientation: (orientation: LayoutOrientation) => void
   selectedId: string | null
@@ -99,8 +103,7 @@ interface DragPreview {
 }
 
 type PendingRecentering =
-  | { kind: 'add-relative' }
-  | { kind: 'move-person'; personId: string }
+  { kind: 'add-relative' } | { kind: 'move-person'; personId: string }
 
 type PersonDateFields = {
   birth: PartialDateParts
@@ -114,11 +117,24 @@ type DateError =
 const minZoom = 0.25
 const maxZoom = 2
 
+function isPhoneViewport() {
+  return (
+    window.innerWidth < 640 ||
+    Boolean(
+      window.matchMedia?.(
+        '(max-height: 500px) and (hover: none) and (pointer: coarse)',
+      ).matches,
+    )
+  )
+}
+
 export default function TreeView({
   tree,
+  viewMode,
+  onChangeViewMode,
   orientation,
   onChangeOrientation,
-  selectedId,
+  selectedId: selectionId,
   onSelect,
   onAddRelative,
   onAddSpacer,
@@ -128,12 +144,28 @@ export default function TreeView({
   onMovePerson,
 }: TreeViewProps) {
   const { t, i18n } = useTranslation()
+  const focusedPersonId =
+    tree.nodes.find(
+      (person) => person.id === selectionId && !isSpacerNode(person),
+    )?.id ??
+    tree.nodes.find((person) => !isSpacerNode(person))?.id ??
+    null
   const [cardWidth, setCardWidth] = useState(
     window.innerWidth < 640 ? 160 : 200,
   )
-  const layout = useMemo(
-    () => computeLayout(tree, cardWidth, orientation),
-    [tree, cardWidth, orientation],
+  const layout = useMemo<LayoutResult>(
+    () =>
+      viewMode === 'canvas'
+        ? computeLayout(tree, cardWidth, orientation)
+        : {
+            positions: {},
+            cardCenters: {},
+            rowBands: [],
+            edgePaths: [],
+            width: 0,
+            height: 0,
+          },
+    [tree, cardWidth, orientation, viewMode],
   )
   const peopleByLayer = useMemo(() => {
     const rows = new Map<number, PersonNode[]>()
@@ -159,6 +191,7 @@ export default function TreeView({
   const pointerMovedRef = useRef(false)
   const previousTreeRef = useRef<FamilyTree | null>(null)
   const previousOrientationRef = useRef<LayoutOrientation>(orientation)
+  const previousViewModeRef = useRef(viewMode)
   const pointers = useRef(new Map<number, Point>())
   const panStart = useRef<{ pointer: Point; viewport: typeof viewport } | null>(
     null,
@@ -221,6 +254,14 @@ export default function TreeView({
   const weddingDateReturnPartnerRef = useRef<string | null>(null)
   const formWasOpenRef = useRef(false)
 
+  const selectedId =
+    viewMode === 'focused' &&
+    !relativeForm &&
+    !editing &&
+    !editingMarriage &&
+    !deletePreview
+      ? focusedPersonId
+      : (selectionId ?? (viewMode === 'focused' ? focusedPersonId : null))
   const selectedPerson = tree.nodes.find((node) => node.id === selectedId)
   const selectedPartnerIds = selectedId ? getPartnersOf(tree, selectedId) : []
   const selectedParentIds = selectedId ? getParentsOf(tree, selectedId) : []
@@ -255,10 +296,11 @@ export default function TreeView({
   )
   const selectedHasTwoParents =
     selectedId !== null && getParentCount(tree, selectedId) >= 2
-  const selectedLevels = selectedId
+  const selectedLevels = selectedId && viewMode === 'canvas'
     ? getMoveLevelAvailability(tree, selectedId)
     : []
-  const isMovePopoverOpen = selectedId !== null && movePopoverOpenForId === selectedId
+  const isMovePopoverOpen =
+    selectedId !== null && movePopoverOpenForId === selectedId
   const spacerIds = useMemo(
     () =>
       new Set(
@@ -485,16 +527,20 @@ export default function TreeView({
         rowCenters.sort(
           (a, b) =>
             Math.abs(
-              a.coordinate -
-                (orientation === 'vertical' ? world.y : world.x),
+              a.coordinate - (orientation === 'vertical' ? world.y : world.x),
             ) -
             Math.abs(
-              b.coordinate -
-                (orientation === 'vertical' ? world.y : world.x),
+              b.coordinate - (orientation === 'vertical' ? world.y : world.x),
             ),
         )[0]?.layer ?? current.targetLayer
       const centers = getNodeCenters()
-      const previewTree = moveOne(tree, current.personId, targetLayer, world.x, centers)
+      const previewTree = moveOne(
+        tree,
+        current.personId,
+        targetLayer,
+        world.x,
+        centers,
+      )
       setDragPreview({
         ...current,
         pointer,
@@ -576,6 +622,7 @@ export default function TreeView({
   )
 
   useEffect(() => {
+    if (viewMode !== 'canvas') return
     if (tree !== previousTreeRef.current) {
       const pendingRecentering = pendingRecenteringRef.current
       if (pendingRecentering) {
@@ -590,13 +637,32 @@ export default function TreeView({
           return
         }
       }
-      if (!(previousTreeRef.current && userMovedRef.current && keepSelectedVisible())) {
+      if (!(
+        previousTreeRef.current &&
+        userMovedRef.current &&
+        keepSelectedVisible()
+      )) {
         fitToScreen()
       }
       previousTreeRef.current = tree
       userMovedRef.current = false
     }
-  }, [centerPerson, tree, fitToScreen, keepSelectedVisible, selectedId])
+  }, [
+    centerPerson,
+    tree,
+    fitToScreen,
+    keepSelectedVisible,
+    selectedId,
+    viewMode,
+  ])
+
+  useEffect(() => {
+    if (previousViewModeRef.current === viewMode) return
+    previousViewModeRef.current = viewMode
+    if (viewMode === 'canvas') {
+      if (!selectionId || !centerPerson(selectionId)) fitToScreen()
+    }
+  }, [centerPerson, fitToScreen, selectionId, viewMode])
 
   useEffect(() => {
     if (previousOrientationRef.current === orientation) return
@@ -622,7 +688,8 @@ export default function TreeView({
   useEffect(() => {
     if (relativeForm) {
       formWasOpenRef.current = true
-      relativeFirstNameRef.current?.focus()
+      if (isPhoneViewport()) detailPanelRef.current?.focus()
+      else relativeFirstNameRef.current?.focus()
     } else if (formWasOpenRef.current) {
       formWasOpenRef.current = false
       if (selectedId) {
@@ -638,9 +705,10 @@ export default function TreeView({
     const partnerId = weddingDateReturnPartnerRef.current
     if (partnerId) {
       weddingDateReturnPartnerRef.current = null
-      const buttons = detailPanelRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[data-wedding-partner-id]',
-      )
+      const buttons =
+        detailPanelRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[data-wedding-partner-id]',
+        )
       const button = Array.from(buttons ?? []).find(
         (candidate) => candidate.dataset.weddingPartnerId === partnerId,
       )
@@ -649,17 +717,15 @@ export default function TreeView({
         return
       }
     }
-    const phone =
-      window.innerWidth < 640 ||
-      window.matchMedia?.(
-        '(max-height: 500px) and (hover: none) and (pointer: coarse)',
-      ).matches
-    if (phone) detailPanelRef.current?.focus({ preventScroll: true })
+    if (isPhoneViewport()) detailPanelRef.current?.focus({ preventScroll: true })
     else relativeFirstNameRef.current?.focus()
   }, [editing])
 
   useEffect(() => {
-    if (editingMarriage) weddingDateDayRef.current?.focus()
+    if (editingMarriage) {
+      if (isPhoneViewport()) detailPanelRef.current?.focus()
+      else weddingDateDayRef.current?.focus()
+    }
   }, [editingMarriage])
 
   const closeDetail = useCallback(() => {
@@ -670,13 +736,13 @@ export default function TreeView({
     weddingDateReturnPartnerRef.current = null
     setMovePopoverOpenForId(null)
     setDeletePreview(null)
-    onSelect(null)
+    if (viewMode === 'canvas') onSelect(null)
     if (closingId) {
       window.requestAnimationFrame(() =>
         focusPersonControl(closingId, 'identity'),
       )
     }
-  }, [onSelect, selectedId])
+  }, [onSelect, selectedId, viewMode])
 
   const cancelEdit = useCallback(() => {
     setEditing(false)
@@ -720,7 +786,7 @@ export default function TreeView({
         cancelEdit()
         return
       }
-      if (selectedId) closeDetail()
+      if (selectedId && viewMode === 'canvas') closeDetail()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -730,6 +796,7 @@ export default function TreeView({
     editingMarriage,
     deletePreview,
     selectedId,
+    viewMode,
     closeDetail,
     cancelEdit,
     setDragPreview,
@@ -780,9 +847,7 @@ export default function TreeView({
     setFormErrorField(null)
     setEditAnnounced(changed)
     if (selectedId) {
-      window.requestAnimationFrame(() =>
-        focusPersonControl(selectedId, 'info'),
-      )
+      window.requestAnimationFrame(() => focusPersonControl(selectedId, 'info'))
     }
   }
 
@@ -801,7 +866,8 @@ export default function TreeView({
       firstName !== selectedPerson.data.firstName ||
       lastName !== (selectedPerson.data.lastName ?? '') ||
       selectedGender !== originalGender ||
-      (genderMode === 'manual' && manualGender !== selectedPerson.data.gender) ||
+      (genderMode === 'manual' &&
+        manualGender !== selectedPerson.data.gender) ||
       datesChanged
     if (changed && savePersonEdits() === null) return
     openRelativeForm(kind)
@@ -837,6 +903,10 @@ export default function TreeView({
     }
     if (!validatePersonDates()) return
     try {
+      const insertionLayout =
+        viewMode === 'canvas'
+          ? layout
+          : computeLayout(tree, cardWidth, orientation)
       onAddRelative(
         selectedId,
         relativeForm,
@@ -847,7 +917,7 @@ export default function TreeView({
         },
         connectionAnswers,
         Object.fromEntries(
-          Object.entries(layout.cardCenters).map(([id, point]) => [
+          Object.entries(insertionLayout.cardCenters).map(([id, point]) => [
             id,
             point.x,
           ]),
@@ -877,6 +947,7 @@ export default function TreeView({
   function openRelativeForm(kind: RelativeKind, side?: 'left' | 'right') {
     if (selectedPerson && isSpacerNode(selectedPerson)) return
     if (kind === 'parent' && selectedHasTwoParents) return
+    if (selectedId !== selectionId) onSelect(selectedId)
     const questions = selectedId
       ? getConnectionQuestions(tree, selectedId, kind)
       : []
@@ -898,6 +969,32 @@ export default function TreeView({
     setRelativeForm(kind)
   }
 
+  function openPersonDetails(person: PersonNode) {
+    onSelect(person.id)
+    setRelativeForm(null)
+    setEditingMarriage(null)
+    weddingDateReturnPartnerRef.current = null
+    setMovePopoverOpenForId(null)
+    setFirstName(person.data.firstName)
+    setLastName(person.data.lastName ?? '')
+    setGenderMode(
+      person.data.gender &&
+        person.data.gender !== guessGender(person.data.firstName)
+        ? 'manual'
+        : 'automatic',
+    )
+    setManualGender(person.data.gender)
+    setDateFields({
+      birth: parsePartialDate(person.data.dateOfBirth),
+      death: parsePartialDate(person.data.dateOfDeath),
+    })
+    setDateError(null)
+    setFormError('')
+    setFormErrorField(null)
+    setEditAnnounced(false)
+    setEditing(true)
+  }
+
   function getPersonDetails(): Pick<
     PersonName,
     'gender' | 'dateOfBirth' | 'dateOfDeath'
@@ -913,7 +1010,10 @@ export default function TreeView({
     }
   }
 
-  function addSpacer(side: 'left' | 'right', personId = selectedId ?? undefined) {
+  function addSpacer(
+    side: 'left' | 'right',
+    personId = selectedId ?? undefined,
+  ) {
     if (!personId || relativeForm || editing) return
     const selected = tree.nodes.find(({ id }) => id === personId)
     if (!selected) return
@@ -1238,276 +1338,269 @@ export default function TreeView({
     <div
       className={`tree-workspace${relativeForm || editing || editingMarriage ? ' tree-workspace--detail-open' : ''}`}
     >
-      <div
-        ref={canvasRef}
-        className="tree-canvas"
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={pointerUp}
-        onPointerCancel={pointerUp}
-        onWheel={handleWheel}
-        onClick={deselectFromCanvas}
-        aria-label={t('treeCanvas')}
-      >
+      <ViewModeSwitch viewMode={viewMode} onChange={onChangeViewMode} />
+      {viewMode === 'focused' ? (
+        <FocusedFamilyView
+          tree={tree}
+          focusedId={focusedPersonId}
+          inactive={Boolean(relativeForm || editing || editingMarriage || deletePreview)}
+          onSelect={onSelect}
+          onEdit={openPersonDetails}
+          onAddRelative={openRelativeForm}
+          onShowCanvas={() => onChangeViewMode('canvas')}
+        />
+      ) : (
         <div
-          className="tree-surface"
-          style={{
-            width: layout.width,
-            height: layout.height,
-            transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`,
-          }}
+          ref={canvasRef}
+          className="tree-canvas"
+          inert={Boolean(relativeForm || editing || editingMarriage || deletePreview)}
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={pointerUp}
+          onPointerCancel={pointerUp}
+          onWheel={handleWheel}
+          onClick={deselectFromCanvas}
+          aria-label={t('treeCanvas')}
         >
-          {drag &&
-            drag.availability.map((level) => {
-              const band = layout.rowBands.find(
-                (item) =>
-                  item.layer === level.layer &&
-                  item.personIds.some((id) => drag.partIds.includes(id)),
-              )
-              if (!band) return null
-              const available =
-                level.onlyThisPersonValid || level.withConnectedPeopleValid
-              return (
-                <div
-                  key={level.layer}
-                  className={`drag-level-band${available ? '' : ' drag-level-band--unavailable'}${drag.targetLayer === level.layer && available ? ' drag-level-band--target' : ''}`}
-                  style={{
-                    left: band.left,
-                    top: band.top,
-                    width: band.width,
-                    height: band.height,
-                  }}
-                  aria-hidden="true"
-                >
-                  <span>{t('layers.level', { level: level.layer + 1 })}</span>
-                </div>
-              )
-            })}
-          <svg
-            className="tree-lines"
-            width={layout.width}
-            height={layout.height}
-            aria-hidden="true"
-          >
-            {layout.edgePaths
-              .filter(
-                ({ edge }) =>
-                  !spacerIds.has(edge.from) && !spacerIds.has(edge.to),
-              )
-              .map(
-              ({ edge, path, people, dots, dateLabelPosition }, index) => {
-                const highlighted =
-                  selectedId !== null && people.includes(selectedId)
-                const key = `${edge.type}-${edge.from}-${edge.to}-${index}`
-                return (
-                  <g
-                    key={key}
-                    className={
-                      highlighted ? 'tree-line-group--selected' : undefined
-                    }
-                  >
-                    <path d={path} />
-                    {dots.map((dot, dotIndex) => (
-                      <circle
-                        key={`${key}-dot-${dotIndex}`}
-                        cx={dot.x}
-                        cy={dot.y}
-                        r="3"
-                      />
-                    ))}
-                    {edge.type === 'marriage' &&
-                      edge.dateOfMarriage &&
-                      dateLabelPosition && (
-                        <text
-                          className="marriage-date-label"
-                          x={dateLabelPosition.x}
-                          y={dateLabelPosition.y}
-                          textAnchor="middle"
-                          aria-hidden="true"
-                        >
-                          {formatPartialDate(
-                            edge.dateOfMarriage,
-                            i18n.resolvedLanguage ?? 'en',
-                          )}
-                        </text>
-                      )}
-                  </g>
-                )
-              },
-            )}
-          </svg>
-          {tree.nodes.map((person) => {
-            const originalPoint = layout.positions[person.id]
-            const point = originalPoint
-            const personLevels = selectedId === person.id ? selectedLevels : []
-            const personName = isSpacerNode(person)
-              ? t('spacer.nodeLabel')
-              : getDisplayName(person)
-            const row = peopleByLayer.get(person.metaData.layer) ?? []
-            const rowIndex = row.indexOf(person.id)
-            return (
-              <PersonCard
-                key={person.id}
-                person={person}
-                point={point}
-                selected={selectedId === person.id}
-                width={cardWidth}
-                held={heldPersonId === person.id}
-                dragging={drag?.personId === person.id}
-                dragConnected={drag?.affectedIds.includes(person.id) ?? false}
-                isSpacer={isSpacerNode(person)}
-                controls={
-                  <InlineNodeControls
-                    personId={person.id}
-                    personName={personName}
-                    currentLevel={person.metaData.layer}
-                    selectedLevels={personLevels}
-                    canMoveLeft={rowIndex > 0}
-                    canMoveRight={rowIndex >= 0 && rowIndex < row.length - 1}
-                    onInfo={() => {
-                      onSelect(person.id)
-                      setRelativeForm(null)
-                      setEditingMarriage(null)
-                      weddingDateReturnPartnerRef.current = null
-                      setMovePopoverOpenForId(null)
-                      setFirstName(person.data.firstName)
-                      setLastName(person.data.lastName ?? '')
-                      setGenderMode(
-                        person.data.gender &&
-                          person.data.gender !==
-                            guessGender(person.data.firstName)
-                          ? 'manual'
-                          : 'automatic',
-                      )
-                      setManualGender(person.data.gender)
-                      setDateFields({
-                        birth: parsePartialDate(person.data.dateOfBirth),
-                        death: parsePartialDate(person.data.dateOfDeath),
-                      })
-                      setDateError(null)
-                      setFormError('')
-                      setFormErrorField(null)
-                      setEditAnnounced(false)
-                      setEditing(true)
-                    }}
-                    onDelete={() => {
-                      onSelect(person.id)
-                      setDeletePreview(getDeletePreview(tree, person.id))
-                    }}
-                    moveDirection={(direction) =>
-                      moveDirection(direction, person.id)
-                    }
-                    onAddSpacer={(side) => addSpacer(side, person.id)}
-                    isSpacer={isSpacerNode(person)}
-                    onMoveToggle={(open) => {
-                      onSelect(person.id)
-                      setMovePopoverOpenForId(open ? person.id : null)
-                    }}
-                  />
-                }
-                onSelect={() => {
-                  if (suppressCardClick.current) {
-                    suppressCardClick.current = false
-                    return
-                  }
-                  setRelativeForm(null)
-                  setEditing(false)
-                  setEditingMarriage(null)
-                  weddingDateReturnPartnerRef.current = null
-                  setMovePopoverOpenForId(null)
-                  setDeletePreview(null)
-                  setFirstName('')
-                  setLastName('')
-                  setFormError('')
-                  setFormErrorField(null)
-                  onSelect(person.id)
-                }}
-                onMoveDirection={(direction) =>
-                  moveDirection(direction, person.id)
-                }
-              />
-            )
-          })}
-          {drag && draggedPerson && (
-            <PersonCard
-              person={draggedPerson}
-              point={{
-                x: (drag.pointer.x - viewport.x) / viewport.scale - cardWidth / 2,
-                y:
-                  (drag.pointer.y - viewport.y) / viewport.scale -
-                  LAYOUT_SPACING.cardHeight / 2,
-              }}
-              selected={false}
-              width={cardWidth}
-              held={false}
-              dragging={false}
-              dragConnected={false}
-              ghost
-              isSpacer={isSpacerNode(draggedPerson)}
-              controls={null}
-              onSelect={() => {}}
-              onMoveDirection={() => {}}
-            />
-          )}
-        </div>
-        <div
-          className="canvas-controls"
-          role="group"
-          aria-label={t('canvasControls')}
-        >
-          <button
-            type="button"
-            className="icon-pill"
-            aria-label={t('zoomIn')}
-            onClick={() => zoomBy(1.2)}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className="icon-pill"
-            aria-label={t('zoomOut')}
-            onClick={() => zoomBy(1 / 1.2)}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            className="icon-pill icon-pill--fit"
-            aria-label={t('fitToScreen')}
-            onClick={() => {
-              fitToScreen()
-              userMovedRef.current = true
+          <div
+            className="tree-surface"
+            style={{
+              width: layout.width,
+              height: layout.height,
+              transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`,
             }}
           >
-            ↔
-          </button>
+            {drag &&
+              drag.availability.map((level) => {
+                const band = layout.rowBands.find(
+                  (item) =>
+                    item.layer === level.layer &&
+                    item.personIds.some((id) => drag.partIds.includes(id)),
+                )
+                if (!band) return null
+                const available =
+                  level.onlyThisPersonValid || level.withConnectedPeopleValid
+                return (
+                  <div
+                    key={level.layer}
+                    className={`drag-level-band${available ? '' : ' drag-level-band--unavailable'}${drag.targetLayer === level.layer && available ? ' drag-level-band--target' : ''}`}
+                    style={{
+                      left: band.left,
+                      top: band.top,
+                      width: band.width,
+                      height: band.height,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <span>{t('layers.level', { level: level.layer + 1 })}</span>
+                  </div>
+                )
+              })}
+            <svg
+              className="tree-lines"
+              width={layout.width}
+              height={layout.height}
+              aria-hidden="true"
+            >
+              {layout.edgePaths
+                .filter(
+                  ({ edge }) =>
+                    !spacerIds.has(edge.from) && !spacerIds.has(edge.to),
+                )
+                .map(
+                  ({ edge, path, people, dots, dateLabelPosition }, index) => {
+                    const highlighted =
+                      selectedId !== null && people.includes(selectedId)
+                    const key = `${edge.type}-${edge.from}-${edge.to}-${index}`
+                    return (
+                      <g
+                        key={key}
+                        className={
+                          highlighted ? 'tree-line-group--selected' : undefined
+                        }
+                      >
+                        <path d={path} />
+                        {dots.map((dot, dotIndex) => (
+                          <circle
+                            key={`${key}-dot-${dotIndex}`}
+                            cx={dot.x}
+                            cy={dot.y}
+                            r="3"
+                          />
+                        ))}
+                        {edge.type === 'marriage' &&
+                          edge.dateOfMarriage &&
+                          dateLabelPosition && (
+                            <text
+                              className="marriage-date-label"
+                              x={dateLabelPosition.x}
+                              y={dateLabelPosition.y}
+                              textAnchor="middle"
+                              aria-hidden="true"
+                            >
+                              {formatPartialDate(
+                                edge.dateOfMarriage,
+                                i18n.resolvedLanguage ?? 'en',
+                              )}
+                            </text>
+                          )}
+                      </g>
+                    )
+                  },
+                )}
+            </svg>
+            {tree.nodes.map((person) => {
+              const originalPoint = layout.positions[person.id]
+              const point = originalPoint
+              const personLevels =
+                selectedId === person.id ? selectedLevels : []
+              const personName = isSpacerNode(person)
+                ? t('spacer.nodeLabel')
+                : getDisplayName(person)
+              const row = peopleByLayer.get(person.metaData.layer) ?? []
+              const rowIndex = row.indexOf(person.id)
+              return (
+                <PersonCard
+                  key={person.id}
+                  person={person}
+                  point={point}
+                  selected={selectedId === person.id}
+                  width={cardWidth}
+                  held={heldPersonId === person.id}
+                  dragging={drag?.personId === person.id}
+                  dragConnected={drag?.affectedIds.includes(person.id) ?? false}
+                  isSpacer={isSpacerNode(person)}
+                  controls={
+                    <InlineNodeControls
+                      personId={person.id}
+                      personName={personName}
+                      currentLevel={person.metaData.layer}
+                      selectedLevels={personLevels}
+                      canMoveLeft={rowIndex > 0}
+                      canMoveRight={rowIndex >= 0 && rowIndex < row.length - 1}
+                      onInfo={() => openPersonDetails(person)}
+                      onDelete={() => {
+                        onSelect(person.id)
+                        setDeletePreview(getDeletePreview(tree, person.id))
+                      }}
+                      moveDirection={(direction) =>
+                        moveDirection(direction, person.id)
+                      }
+                      onAddSpacer={(side) => addSpacer(side, person.id)}
+                      isSpacer={isSpacerNode(person)}
+                      onMoveToggle={(open) => {
+                        onSelect(person.id)
+                        setMovePopoverOpenForId(open ? person.id : null)
+                      }}
+                    />
+                  }
+                  onSelect={() => {
+                    if (suppressCardClick.current) {
+                      suppressCardClick.current = false
+                      return
+                    }
+                    setRelativeForm(null)
+                    setEditing(false)
+                    setEditingMarriage(null)
+                    weddingDateReturnPartnerRef.current = null
+                    setMovePopoverOpenForId(null)
+                    setDeletePreview(null)
+                    setFirstName('')
+                    setLastName('')
+                    setFormError('')
+                    setFormErrorField(null)
+                    onSelect(person.id)
+                  }}
+                  onMoveDirection={(direction) =>
+                    moveDirection(direction, person.id)
+                  }
+                />
+              )
+            })}
+            {drag && draggedPerson && (
+              <PersonCard
+                person={draggedPerson}
+                point={{
+                  x:
+                    (drag.pointer.x - viewport.x) / viewport.scale -
+                    cardWidth / 2,
+                  y:
+                    (drag.pointer.y - viewport.y) / viewport.scale -
+                    LAYOUT_SPACING.cardHeight / 2,
+                }}
+                selected={false}
+                width={cardWidth}
+                held={false}
+                dragging={false}
+                dragConnected={false}
+                ghost
+                isSpacer={isSpacerNode(draggedPerson)}
+                controls={null}
+                onSelect={() => {}}
+                onMoveDirection={() => {}}
+              />
+            )}
+          </div>
           <div
-            className="canvas-controls__orientation"
+            className="canvas-controls"
             role="group"
-            aria-label={t('orientation.label')}
+            aria-label={t('canvasControls')}
           >
             <button
               type="button"
-              aria-label={t('orientation.vertical')}
-              aria-pressed={orientation === 'vertical'}
-              onClick={() => onChangeOrientation('vertical')}
+              className="icon-pill"
+              aria-label={t('zoomIn')}
+              onClick={() => zoomBy(1.2)}
             >
-              {t('orientation.verticalShort')}
+              +
             </button>
             <button
               type="button"
-              aria-label={t('orientation.horizontal')}
-              aria-pressed={orientation === 'horizontal'}
-              onClick={() => onChangeOrientation('horizontal')}
+              className="icon-pill"
+              aria-label={t('zoomOut')}
+              onClick={() => zoomBy(1 / 1.2)}
             >
-              {t('orientation.horizontalShort')}
+              −
             </button>
+            <button
+              type="button"
+              className="icon-pill icon-pill--fit"
+              aria-label={t('fitToScreen')}
+              onClick={() => {
+                fitToScreen()
+                userMovedRef.current = true
+              }}
+            >
+              ↔
+            </button>
+            <div
+              className="canvas-controls__orientation"
+              role="group"
+              aria-label={t('orientation.label')}
+            >
+              <button
+                type="button"
+                aria-label={t('orientation.vertical')}
+                aria-pressed={orientation === 'vertical'}
+                onClick={() => onChangeOrientation('vertical')}
+              >
+                {t('orientation.verticalShort')}
+              </button>
+              <button
+                type="button"
+                aria-label={t('orientation.horizontal')}
+                aria-pressed={orientation === 'horizontal'}
+                onClick={() => onChangeOrientation('horizontal')}
+              >
+                {t('orientation.horizontalShort')}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {selectedPerson &&
+      {viewMode === 'canvas' &&
+        selectedPerson &&
         !relativeForm &&
         !editing &&
         !editingMarriage &&
@@ -1539,202 +1632,212 @@ export default function TreeView({
             </span>
           </>
         )}
-      {selectedPerson &&
-        (relativeForm || editing || editingMarriage) && (
-          <aside
-            ref={detailPanelRef}
-            tabIndex={-1}
-            className={`panel detail-panel${relativeForm ? '' : ' detail-panel--person-details'}`}
-            aria-label={selectedName}
+      {selectedPerson && (relativeForm || editing || editingMarriage) && (
+        <aside
+          ref={detailPanelRef}
+          tabIndex={-1}
+          className={`panel detail-panel${relativeForm ? '' : ' detail-panel--person-details'}`}
+          aria-label={selectedName}
+        >
+          <ViewModeSwitch viewMode={viewMode} onChange={onChangeViewMode} />
+          <button
+            type="button"
+            className="icon-pill detail-panel__close"
+            aria-label={t('close')}
+            onClick={closeDetail}
           >
-            <button
-              type="button"
-              className="icon-pill detail-panel__close"
-              aria-label={t('close')}
-              onClick={closeDetail}
-            >
-              ×
-            </button>
-            {relativeForm ? (
-              <RelativeForm
-                relation={relativeForm}
-                name={selectedName}
-                firstName={firstName}
-                lastName={lastName}
-                gender={selectedGender}
-                dateFields={dateFields}
-                dateError={dateError}
-                onGender={(gender) => {
-                  setGenderMode('manual')
-                  setManualGender(gender)
-                }}
-                onDateField={(group, field, value) => {
-                  setDateFields((current) => ({
-                    ...current,
-                    [group]: { ...current[group], [field]: value },
-                  }))
-                  setDateError((current) =>
-                    current?.group === group || current?.code === 'errorOrder'
-                      ? null
-                      : current,
-                  )
-                }}
-                onDateBlur={validateDateField}
-                error={formError}
-                errorField={formErrorField}
-                tree={tree}
-                questions={connectionQuestions}
-                answers={connectionAnswers}
-                connectionError={connectionError}
-                choiceRef={connectionChoiceRef}
-                onAnswers={(answers) => {
-                  setConnectionAnswers(answers)
-                  setConnectionError(
-                    answers.choice === null ? connectionError : false,
-                  )
-                  setFormError('')
-                }}
-                firstNameRef={relativeFirstNameRef}
-                onFirstName={(value) => {
-                  setFirstName(value)
-                  setFormError('')
-                  setFormErrorField(null)
-                }}
-                onLastName={(value) => {
-                  setLastName(value)
-                  setFormError('')
-                  setFormErrorField(null)
-                }}
-                onSubmit={submitRelative}
-                onCancel={() => {
-                  setRelativeForm(null)
-                  setFirstName('')
-                  setLastName('')
-                  setFormError('')
-                  setFormErrorField(null)
-                  setConnectionAnswers({ checked: {}, choice: null })
-                  setConnectionError(false)
-                }}
-              />
-            ) : editing && selectedPerson ? (
-              <EditPersonForm
-                firstName={firstName}
-                lastName={lastName}
-                gender={selectedGender}
-                dateFields={dateFields}
-                dateError={dateError}
-                onGender={(gender) => {
-                  setGenderMode('manual')
-                  setManualGender(gender)
-                }}
-                onDateField={(group, field, value) => {
-                  setDateFields((current) => ({
-                    ...current,
-                    [group]: { ...current[group], [field]: value },
-                  }))
-                  setDateError((current) =>
-                    current?.group === group || current?.code === 'errorOrder'
-                      ? null
-                      : current,
-                  )
-                }}
-                onDateBlur={validateDateField}
-                error={formError}
-                errorField={formErrorField}
-                firstNameRef={relativeFirstNameRef}
-                onFirstName={(value) => {
-                  setFirstName(value)
-                  setFormError('')
-                  setFormErrorField(null)
-                }}
-                onLastName={(value) => {
-                  setLastName(value)
-                  setFormError('')
-                  setFormErrorField(null)
-                }}
-                onSubmit={submitEdit}
-                onCancel={cancelEdit}
-                onAddRelative={addRelativeFromDetails}
-                onEditWeddingDate={openWeddingDateEditor}
-                onDelete={() => setDeletePreview(getDeletePreview(tree, selectedPerson.id))}
-                relationSections={[
-                  {
-                    kind: 'partner',
-                    title: t('partners'),
-                    people: selectedPartnerIds
-                      .map((id) => tree.nodes.find((person) => person.id === id))
-                      .filter((person): person is PersonNode => Boolean(person))
-                      .map((person) => {
-                        const edge = selectedPartnerEdges.find(
-                          (candidate) =>
-                            candidate.from === person.id || candidate.to === person.id,
-                        )
-                        return {
-                          id: person.id,
-                          name: getDisplayName(person),
-                          weddingDate:
-                            edge?.type === 'marriage' && edge.dateOfMarriage
-                              ? formatPartialDate(
-                                  edge.dateOfMarriage,
-                                  i18n.resolvedLanguage ?? 'en',
-                                )
-                              : undefined,
-                        }
-                      }),
-                  },
-                  {
-                    kind: 'parent',
-                    disabled: selectedHasTwoParents,
-                    title: t('parents'),
-                    people: selectedParentIds
-                      .map((id) => tree.nodes.find((person) => person.id === id))
-                      .filter((person): person is PersonNode => Boolean(person))
-                      .map((person) => ({ id: person.id, name: getDisplayName(person) })),
-                  },
-                  {
-                    kind: 'child',
-                    title: t('children'),
-                    people: selectedChildIds
-                      .map((id) => tree.nodes.find((person) => person.id === id))
-                      .filter((person): person is PersonNode => Boolean(person))
-                      .map((person) => ({ id: person.id, name: getDisplayName(person) })),
-                  },
-                  {
-                    kind: 'sibling',
-                    title: t('siblings'),
-                    people: selectedSiblingIds
-                      .map((id) => tree.nodes.find((person) => person.id === id))
-                      .filter((person): person is PersonNode => Boolean(person))
-                      .map((person) => ({ id: person.id, name: getDisplayName(person) })),
-                  },
-                ]}
-              />
-            ) : editingMarriage ? (
-              <WeddingDateForm
-                partnerName={
-                  editingPartner ? getDisplayName(editingPartner) : ''
-                }
-                dateFields={weddingDateFields}
-                dateError={weddingDateError}
-                onDateField={(field, value) => {
-                  setWeddingDateFields((current) => ({
-                    ...current,
-                    [field]: value,
-                  }))
-                  setWeddingDateError(null)
-                }}
-                dateInputRef={weddingDateDayRef}
-                onDateBlur={validateWeddingDateField}
-                onSubmit={submitWeddingDate}
-                onCancel={() => {
-                  setEditingMarriage(null)
-                  setWeddingDateError(null)
-                  setEditing(true)
-                }}
-              />
-            ) : null}
-          </aside>
-        )}
+            ×
+          </button>
+          {relativeForm ? (
+            <RelativeForm
+              relation={relativeForm}
+              name={selectedName}
+              firstName={firstName}
+              lastName={lastName}
+              gender={selectedGender}
+              dateFields={dateFields}
+              dateError={dateError}
+              onGender={(gender) => {
+                setGenderMode('manual')
+                setManualGender(gender)
+              }}
+              onDateField={(group, field, value) => {
+                setDateFields((current) => ({
+                  ...current,
+                  [group]: { ...current[group], [field]: value },
+                }))
+                setDateError((current) =>
+                  current?.group === group || current?.code === 'errorOrder'
+                    ? null
+                    : current,
+                )
+              }}
+              onDateBlur={validateDateField}
+              error={formError}
+              errorField={formErrorField}
+              tree={tree}
+              questions={connectionQuestions}
+              answers={connectionAnswers}
+              connectionError={connectionError}
+              choiceRef={connectionChoiceRef}
+              onAnswers={(answers) => {
+                setConnectionAnswers(answers)
+                setConnectionError(
+                  answers.choice === null ? connectionError : false,
+                )
+                setFormError('')
+              }}
+              firstNameRef={relativeFirstNameRef}
+              onFirstName={(value) => {
+                setFirstName(value)
+                setFormError('')
+                setFormErrorField(null)
+              }}
+              onLastName={(value) => {
+                setLastName(value)
+                setFormError('')
+                setFormErrorField(null)
+              }}
+              onSubmit={submitRelative}
+              onCancel={() => {
+                setRelativeForm(null)
+                setFirstName('')
+                setLastName('')
+                setFormError('')
+                setFormErrorField(null)
+                setConnectionAnswers({ checked: {}, choice: null })
+                setConnectionError(false)
+              }}
+            />
+          ) : editing && selectedPerson ? (
+            <EditPersonForm
+              firstName={firstName}
+              lastName={lastName}
+              gender={selectedGender}
+              dateFields={dateFields}
+              dateError={dateError}
+              onGender={(gender) => {
+                setGenderMode('manual')
+                setManualGender(gender)
+              }}
+              onDateField={(group, field, value) => {
+                setDateFields((current) => ({
+                  ...current,
+                  [group]: { ...current[group], [field]: value },
+                }))
+                setDateError((current) =>
+                  current?.group === group || current?.code === 'errorOrder'
+                    ? null
+                    : current,
+                )
+              }}
+              onDateBlur={validateDateField}
+              error={formError}
+              errorField={formErrorField}
+              firstNameRef={relativeFirstNameRef}
+              onFirstName={(value) => {
+                setFirstName(value)
+                setFormError('')
+                setFormErrorField(null)
+              }}
+              onLastName={(value) => {
+                setLastName(value)
+                setFormError('')
+                setFormErrorField(null)
+              }}
+              onSubmit={submitEdit}
+              onCancel={cancelEdit}
+              onAddRelative={addRelativeFromDetails}
+              onEditWeddingDate={openWeddingDateEditor}
+              onDelete={() =>
+                setDeletePreview(getDeletePreview(tree, selectedPerson.id))
+              }
+              relationSections={[
+                {
+                  kind: 'partner',
+                  title: t('partners'),
+                  people: selectedPartnerIds
+                    .map((id) => tree.nodes.find((person) => person.id === id))
+                    .filter((person): person is PersonNode => Boolean(person))
+                    .map((person) => {
+                      const edge = selectedPartnerEdges.find(
+                        (candidate) =>
+                          candidate.from === person.id ||
+                          candidate.to === person.id,
+                      )
+                      return {
+                        id: person.id,
+                        name: getDisplayName(person),
+                        weddingDate:
+                          edge?.type === 'marriage' && edge.dateOfMarriage
+                            ? formatPartialDate(
+                                edge.dateOfMarriage,
+                                i18n.resolvedLanguage ?? 'en',
+                              )
+                            : undefined,
+                      }
+                    }),
+                },
+                {
+                  kind: 'parent',
+                  disabled: selectedHasTwoParents,
+                  title: t('parents'),
+                  people: selectedParentIds
+                    .map((id) => tree.nodes.find((person) => person.id === id))
+                    .filter((person): person is PersonNode => Boolean(person))
+                    .map((person) => ({
+                      id: person.id,
+                      name: getDisplayName(person),
+                    })),
+                },
+                {
+                  kind: 'child',
+                  title: t('children'),
+                  people: selectedChildIds
+                    .map((id) => tree.nodes.find((person) => person.id === id))
+                    .filter((person): person is PersonNode => Boolean(person))
+                    .map((person) => ({
+                      id: person.id,
+                      name: getDisplayName(person),
+                    })),
+                },
+                {
+                  kind: 'sibling',
+                  title: t('siblings'),
+                  people: selectedSiblingIds
+                    .map((id) => tree.nodes.find((person) => person.id === id))
+                    .filter((person): person is PersonNode => Boolean(person))
+                    .map((person) => ({
+                      id: person.id,
+                      name: getDisplayName(person),
+                    })),
+                },
+              ]}
+            />
+          ) : editingMarriage ? (
+            <WeddingDateForm
+              partnerName={editingPartner ? getDisplayName(editingPartner) : ''}
+              dateFields={weddingDateFields}
+              dateError={weddingDateError}
+              onDateField={(field, value) => {
+                setWeddingDateFields((current) => ({
+                  ...current,
+                  [field]: value,
+                }))
+                setWeddingDateError(null)
+              }}
+              dateInputRef={weddingDateDayRef}
+              onDateBlur={validateWeddingDateField}
+              onSubmit={submitWeddingDate}
+              onCancel={() => {
+                setEditingMarriage(null)
+                setWeddingDateError(null)
+                setEditing(true)
+              }}
+            />
+          ) : null}
+        </aside>
+      )}
       {selectedPerson && deletePreview && (
         <DeletePersonDialog
           name={selectedName}
@@ -1743,6 +1846,9 @@ export default function TreeView({
           onConfirm={() => {
             onDeletePerson(selectedPerson.id)
             setDeletePreview(null)
+            setEditing(false)
+            setRelativeForm(null)
+            setEditingMarriage(null)
           }}
           onCancel={() => {
             setDeletePreview(null)
@@ -1759,6 +1865,38 @@ export default function TreeView({
   )
 }
 
+function ViewModeSwitch({
+  viewMode,
+  onChange,
+}: {
+  viewMode: 'focused' | 'canvas'
+  onChange: (mode: 'focused' | 'canvas') => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div
+      className="view-mode-switch"
+      role="group"
+      aria-label={t('focused.viewLabel')}
+    >
+      <button
+        type="button"
+        aria-pressed={viewMode === 'focused'}
+        onClick={() => onChange('focused')}
+      >
+        {t('focused.viewPeople')}
+      </button>
+      <button
+        type="button"
+        aria-pressed={viewMode === 'canvas'}
+        onClick={() => onChange('canvas')}
+      >
+        {t('focused.viewCanvas')}
+      </button>
+    </div>
+  )
+}
+
 function focusPersonControl(
   personId: string,
   control: 'identity' | 'info' | 'move',
@@ -1768,10 +1906,11 @@ function focusPersonControl(
     info: 'person-card__control--info',
     move: 'person-card__control--move',
   }[control]
-  document
-    .getElementById(`person-${personId}`)
-    ?.querySelector<HTMLButtonElement>(`.${className}`)
-    ?.focus()
+  const person = document.getElementById(`person-${personId}`)
+  const target =
+    person?.querySelector<HTMLButtonElement>(`.${className}`) ??
+    person?.querySelector<HTMLButtonElement>('.focused-view__edit')
+  target?.focus()
 }
 
 function PersonCard({
@@ -2087,11 +2226,10 @@ function PersonFields({
   onDateBlur,
 }: PersonFieldsProps) {
   const { t } = useTranslation()
-  const [showDeathDate, setShowDeathDate] = useState(
-    () =>
-      Boolean(
-        dateFields.death.day || dateFields.death.month || dateFields.death.year,
-      ),
+  const [showDeathDate, setShowDeathDate] = useState(() =>
+    Boolean(
+      dateFields.death.day || dateFields.death.month || dateFields.death.year,
+    ),
   )
   return (
     <>
@@ -2229,7 +2367,11 @@ function EditPersonForm({
   }
   return (
     <>
-      <form className="relative-form person-details-form" onSubmit={onSubmit} noValidate>
+      <form
+        className="relative-form person-details-form"
+        onSubmit={onSubmit}
+        noValidate
+      >
         <PersonFields {...fields} />
         <div className="relations">
           {relationSections.map((section) => (
@@ -2255,13 +2397,19 @@ function EditPersonForm({
                 <ul>
                   {section.people.map((person) => (
                     <li
-                      className={section.kind === 'partner' ? 'relations__partner' : undefined}
+                      className={
+                        section.kind === 'partner'
+                          ? 'relations__partner'
+                          : undefined
+                      }
                       key={person.id}
                     >
                       <span className="relations__person">
                         <span>{person.name}</span>
                         {person.weddingDate && (
-                          <span className="relations__wedding-date">{person.weddingDate}</span>
+                          <span className="relations__wedding-date">
+                            {person.weddingDate}
+                          </span>
                         )}
                       </span>
                       {section.kind === 'partner' && (
@@ -2279,7 +2427,15 @@ function EditPersonForm({
                           })}
                           onClick={() => onEditWeddingDate(person.id)}
                         >
-                          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
                             <rect x="3" y="5" width="18" height="16" rx="2" />
                             <path d="M7 3v4m10-4v4M3 10h18" />
                           </svg>

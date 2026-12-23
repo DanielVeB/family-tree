@@ -18,6 +18,12 @@ starts at layer 0 with consecutive levels, and every row has consecutive
 orders. Files without these values are not accepted. The app repairs gaps and
 duplicate positions when loading a valid file.
 
+Use **People** to explore one person and their close relatives at a time, or
+open **All people** to browse the whole family by part and generation. Use
+**Tree** to return to the pannable family diagram and its layout controls.
+Phones start in People view and larger screens start in Tree view; your manual
+choice is remembered in this browser.
+
 Use **Import a file** to load a previously exported family tree. On desktop
 Chrome, Edge, and Opera, **Export** opens a native save dialog the first time
 and later exports overwrite that selected file. Firefox, Safari (including

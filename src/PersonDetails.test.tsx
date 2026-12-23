@@ -14,6 +14,7 @@ import i18n from './i18n'
 describe('person details', () => {
   beforeEach(async () => {
     window.localStorage.clear()
+    window.localStorage.setItem('family-tree-view-mode', 'canvas')
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
       writable: true,

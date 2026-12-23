@@ -23,6 +23,7 @@ afterEach(() => {
 describe('start tree and add a relative', () => {
   beforeEach(async () => {
     window.localStorage.clear()
+    window.localStorage.setItem('family-tree-view-mode', 'canvas')
     window.localStorage.setItem('family-tree-orientation', 'vertical')
     setViewportWidth(1024)
     await i18n.changeLanguage('en')
@@ -1125,6 +1126,7 @@ describe('start tree and add a relative', () => {
 describe('edit and delete people', () => {
   beforeEach(async () => {
     window.localStorage.clear()
+    window.localStorage.setItem('family-tree-view-mode', 'canvas')
     window.localStorage.setItem('family-tree-orientation', 'vertical')
     await i18n.changeLanguage('en')
   })

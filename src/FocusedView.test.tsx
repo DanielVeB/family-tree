@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from './App'
+import i18n from './i18n'
+import * as layout from './layout/computeLayout'
+
+describe('person-centered view', () => {
+  beforeEach(async () => {
+    window.localStorage.clear()
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 360,
+    })
+    await i18n.changeLanguage('en')
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('keeps unsaved person edits open when switching views', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+
+    expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Person details' }))
+    const firstName = screen.getByLabelText('First name')
+    await user.clear(firstName)
+    await user.type(firstName, 'Anna Testowa')
+    const panel = firstName.closest('aside')!
+    await user.click(within(panel).getByRole('button', { name: 'Tree' }))
+    expect(screen.getByLabelText('First name')).toHaveValue('Anna Testowa')
+    await user.click(within(panel).getByRole('button', { name: 'People' }))
+    expect(screen.getByLabelText('First name')).toHaveValue('Anna Testowa')
+    await user.click(within(panel).getByRole('button', { name: 'Save' }))
+    expect(
+      screen.getByRole('heading', { name: 'Anna Testowa' }),
+    ).toBeInTheDocument()
+    expect(window.localStorage.getItem('family-tree-view-mode')).toBe('focused')
+  })
+
+  it('adds and edits a relative through the shared forms', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    await user.click(screen.getByRole('button', { name: 'Add child' }))
+    expect(screen.getByLabelText('First name')).not.toHaveFocus()
+    await user.type(screen.getByLabelText('First name'), 'Mia')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Person details' }))
+    await user.type(screen.getByLabelText('Last name'), 'Testowa')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(
+      screen.getByRole('heading', { name: 'Mia Testowa' }),
+    ).toBeInTheDocument()
+  })
+
+  it('deletes and restores the focused person without losing their family', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    await user.click(screen.getByRole('button', { name: 'Add child' }))
+    await user.type(screen.getByLabelText('First name'), 'Mia')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Person details' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    )
+    expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('First name')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
+  })
+
+  it('offers the focused view and directory in Polish', async () => {
+    const user = userEvent.setup()
+    await i18n.changeLanguage('pl')
+    render(<App />)
+    await user.click(
+      screen.getByRole('button', { name: 'Zacznij nowe drzewo' }),
+    )
+    await user.type(screen.getByLabelText('Imię'), 'Żaneta')
+    await user.click(screen.getByRole('button', { name: 'Utwórz drzewo' }))
+    expect(screen.getByRole('heading', { name: 'Żaneta' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Wszystkie osoby' }))
+    expect(
+      screen.getByRole('heading', { name: 'Część rodziny 1' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Pokolenie 1' }),
+    ).toBeInTheDocument()
+  })
+
+  it('lets spacer-only trees return to the canvas', async () => {
+    const user = userEvent.setup()
+    const text = JSON.stringify({
+      version: 1,
+      nodes: [
+        {
+          id: 'spacer',
+          data: { firstName: 'Empty', isSpacer: true },
+          metaData: { layer: 0, order: 0 },
+        },
+      ],
+      edges: [],
+    })
+    const file = new File([text], 'fake.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: async () => text })
+    render(<App />)
+    await user.upload(
+      screen.getByLabelText('Import a tree from a file', { selector: 'input' }),
+      file,
+    )
+    expect(
+      await screen.findByText('This tree only has empty nodes.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show tree' }))
+    expect(
+      screen.getByRole('button', { name: 'Empty node' }),
+    ).toBeInTheDocument()
+  })
+
+  it('navigates a large imported tree and disconnected people without computing canvas layout', async () => {
+    const user = userEvent.setup()
+    const computeLayout = vi.spyOn(layout, 'computeLayout')
+    const nodes = Array.from({ length: 52 }, (_, index) => ({
+      id: `fake-${index}`,
+      data: { firstName: `Fake${index}` },
+      metaData: {
+        layer: index === 0 || index === 51 ? 0 : 1,
+        order: index === 0 || index === 51 ? 0 : index - 1,
+      },
+    }))
+    const edges = Array.from({ length: 50 }, (_, index) => ({
+      from: 'fake-0',
+      to: `fake-${index + 1}`,
+      type: 'child',
+    }))
+    const text = JSON.stringify({ version: 1, nodes, edges })
+    const file = new File([text], 'fake.json', {
+      type: 'application/json',
+    })
+    Object.defineProperty(file, 'text', { value: async () => text })
+    render(<App />)
+    const input = screen.getByLabelText('Import a tree from a file', {
+      selector: 'input',
+    })
+    await user.upload(input, file)
+    expect(
+      await screen.findByRole('heading', { name: 'Fake0' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Fake1' }))
+    expect(screen.getByRole('heading', { name: 'Fake1' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('heading', { name: 'Fake0' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'All people' }))
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'All people' })).toHaveFocus(),
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Family part 2' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Fake51' }))
+    expect(screen.getByRole('heading', { name: 'Fake51' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Fake51' })).toHaveFocus(),
+    )
+    expect(computeLayout).not.toHaveBeenCalled()
+  })
+
+  it('browses 500 people without laying out the canvas', async () => {
+    const user = userEvent.setup()
+    const computeLayout = vi.spyOn(layout, 'computeLayout')
+    const nodes = Array.from({ length: 500 }, (_, index) => ({
+      id: `fake-${index}`,
+      data: { firstName: `Fake${index}` },
+      metaData: { layer: index, order: 0 },
+    }))
+    const edges = Array.from({ length: 499 }, (_, index) => ({
+      from: `fake-${index}`,
+      to: `fake-${index + 1}`,
+      type: 'child',
+    }))
+    const text = JSON.stringify({ version: 1, nodes, edges })
+    const file = new File([text], 'fake.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: async () => text })
+    render(<App />)
+    await user.upload(
+      screen.getByLabelText('Import a tree from a file', { selector: 'input' }),
+      file,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Fake0' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Fake1' }))
+    expect(screen.getByRole('heading', { name: 'Fake1' })).toBeInTheDocument()
+    expect(computeLayout).not.toHaveBeenCalled()
+  })
+})

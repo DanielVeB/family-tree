@@ -59,7 +59,10 @@ import { getExportStatus, isTreeDirty } from './state/exportStatus'
 import { type LayoutOrientation } from './layout/computeLayout'
 
 const orientationStorageKey = 'family-tree-orientation'
+const viewModeStorageKey = 'family-tree-view-mode'
 const compactHeaderBreakpoint = 1024
+
+type ViewMode = 'focused' | 'canvas'
 
 function detectInitialOrientation(
   savedOrientation: string | null,
@@ -69,6 +72,27 @@ function detectInitialOrientation(
     return savedOrientation
   }
   return viewportWidth < 640 ? 'vertical' : 'horizontal'
+}
+
+function getResponsiveViewMode(viewportWidth: number): ViewMode {
+  return viewportWidth < 640 ? 'focused' : 'canvas'
+}
+
+function isViewMode(value: string | null): value is ViewMode {
+  return value === 'focused' || value === 'canvas'
+}
+
+function getInitialViewPreference(): {
+  mode: ViewMode
+  hasSavedPreference: boolean
+} {
+  const savedMode = window.localStorage.getItem(viewModeStorageKey)
+  return isViewMode(savedMode)
+    ? { mode: savedMode, hasSavedPreference: true }
+    : {
+        mode: getResponsiveViewMode(window.innerWidth),
+        hasSavedPreference: false,
+      }
 }
 
 interface AppState {
@@ -303,6 +327,8 @@ function LanguageToggle({
 
 function App() {
   const { i18n, t } = useTranslation()
+  const [viewPreference, setViewPreference] = useState(getInitialViewPreference)
+  const hasSavedViewModeRef = useRef(viewPreference.hasSavedPreference)
   const [state, dispatch] = useReducer(reducer, {
     tree: createEmptyTree(),
     selectedId: null,
@@ -385,26 +411,56 @@ function App() {
       setIsMobileHeader(window.innerWidth < compactHeaderBreakpoint)
       setShowHeaderActionsMenu(false)
       setShowExportMenu(false)
+      if (!hasSavedViewModeRef.current) {
+        setViewPreference({
+          mode: getResponsiveViewMode(window.innerWidth),
+          hasSavedPreference: false,
+        })
+      }
     }
     window.addEventListener('resize', updateHeader)
     return () => window.removeEventListener('resize', updateHeader)
   }, [])
+
+  const changeViewMode = (mode: ViewMode) => {
+    hasSavedViewModeRef.current = true
+    setViewPreference({ mode, hasSavedPreference: true })
+    window.localStorage.setItem(viewModeStorageKey, mode)
+  }
 
   useEffect(() => {
     const focusTarget = focusAfterTreeActionRef.current
     if (!focusTarget) return
     focusAfterTreeActionRef.current = null
     window.requestAnimationFrame(() => {
-      const personId =
+      const selectedPerson =
         focusTarget === 'undo'
-          ? state.selectedId
-          : (state.tree.nodes[0]?.id ?? null)
+          ? state.tree.nodes.find(
+              (person) =>
+                person.id === state.selectedId && !isSpacerNode(person),
+            )
+          : undefined
+      const firstFocusedPerson = state.tree.nodes.find(
+        (person) => !isSpacerNode(person),
+      )
+      const personId =
+        viewPreference.mode === 'focused'
+          ? (selectedPerson?.id ?? firstFocusedPerson?.id ?? null)
+          : focusTarget === 'undo'
+            ? state.selectedId
+            : (state.tree.nodes[0]?.id ?? null)
       const target = personId
         ? document.getElementById(`person-${personId}`)
-        : document.getElementById('start-new-tree')
+        : state.tree.nodes.length === 0
+          ? document.getElementById('start-new-tree')
+          : viewPreference.mode === 'focused'
+          ? document.querySelector<HTMLButtonElement>(
+              '.view-mode-switch button',
+            )
+          : null
       target?.focus()
     })
-  }, [state.tree, state.selectedId])
+  }, [state.tree, state.selectedId, viewPreference.mode])
 
   useEffect(() => {
     if (!hasUnexportedChanges) return
@@ -1358,6 +1414,8 @@ function App() {
           <TreeView
             key={state.viewKey}
             tree={state.tree}
+            viewMode={viewPreference.mode}
+            onChangeViewMode={changeViewMode}
             orientation={orientation}
             onChangeOrientation={changeOrientation}
             selectedId={state.selectedId}
