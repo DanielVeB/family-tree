@@ -31,6 +31,12 @@ family diagram and its layout controls.
 Phones start in People view and larger screens start in Tree view; your manual
 choice is remembered in this browser.
 
+Open **Calendar** beside Timeline on desktop, or from the header menu on mobile,
+to browse birth, death, and wedding anniversaries by month. Select a day to see
+its events, and find upcoming events within 30 days and recent events from the
+previous 14 days. Dates without a day and month are omitted. February 29 events
+appear on February 28 in non-leap years.
+
 Use **Import a file** to load a previously exported family tree. On desktop
 Chrome, Edge, and Opera, **Export** opens a native save dialog the first time
 and later exports overwrite that selected file. Firefox, Safari (including

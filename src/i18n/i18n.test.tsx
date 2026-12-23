@@ -72,6 +72,29 @@ describe('translations', () => {
     await i18n.changeLanguage('en')
   })
 
+  it('provides all calendar plural forms in both languages', () => {
+    const pluralBases = [
+      ...new Set(
+        Object.keys(en)
+          .filter(
+            (key) =>
+              key.startsWith('calendar.') &&
+              /_(one|few|many|other)$/u.test(key),
+          )
+          .map((key) => key.replace(/_(one|few|many|other)$/u, '')),
+      ),
+    ]
+    expect(pluralBases.length).toBeGreaterThan(0)
+    for (const base of pluralBases) {
+      for (const suffix of ['one', 'other']) {
+        expect(Object.keys(en)).toContain(`${base}_${suffix}`)
+      }
+      for (const suffix of ['one', 'few', 'many', 'other']) {
+        expect(Object.keys(pl)).toContain(`${base}_${suffix}`)
+      }
+    }
+  })
+
   it('uses the correct relationship count plurals in English and Polish', async () => {
     await i18n.changeLanguage('en')
     expect(

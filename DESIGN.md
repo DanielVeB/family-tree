@@ -109,6 +109,7 @@ The core component of the app.
 - In person details, separate relationship groups with subtle dividers, show relatives in neutral bordered labels, and use 44px add controls. Reveal the optional death date using an add button beside the birth date.
 - Use the editable name fields as the person-details heading, show gender choices with labeled icons, and use the timeline's death symbol on the death-date add button.
 - Show a compact calendar action beside each partner's name for adding or editing their wedding date, with a 44px touch target.
+- The family calendar uses the panel treatment, with a month grid, clear selected-day and event indicators, and readable lists of recent and upcoming events. On mobile it scrolls as a bottom sheet; on desktop it fits within the viewport.
 
 ### Inputs
 
@@ -128,6 +129,7 @@ The core component of the app.
 
 - **Desktop:** slim top bar on cream, wordmark left, primary "Add person" button right, 1px `--border` bottom divider.
 - **Mobile and tablet:** compact logo, timeline, and source-specific save/export action in the top bar. Place secondary file actions and the language toggle in a 6px-radius hamburger menu. Keep the floating add action in the bottom-right corner.
+- The family calendar action appears beside the timeline on desktop and in the hamburger menu on mobile and tablet.
 
 ## 5. Layout
 

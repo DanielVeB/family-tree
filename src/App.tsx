@@ -16,6 +16,7 @@ import ReplaceTreeDialog from './components/ReplaceTreeDialog'
 import TreeView from './components/TreeView'
 import ViewModeSwitch from './components/ViewModeSwitch'
 import TimelineDialog from './timeline/TimelineDialog'
+import CalendarDialog from './calendar/CalendarDialog'
 import {
   buildExportFilename,
   exportWithFileSystemAccess,
@@ -349,6 +350,8 @@ function App() {
     () => window.innerWidth < compactHeaderBreakpoint,
   )
   const [showTimeline, setShowTimeline] = useState(false)
+  const [showCalendar, setShowCalendar] = useState(false)
+  const calendarFromMenuRef = useRef(false)
   const [orientation, setOrientation] = useState<LayoutOrientation>(() =>
     detectInitialOrientation(
       window.localStorage.getItem(orientationStorageKey),
@@ -559,6 +562,7 @@ function App() {
     setShowHeaderActionsMenu(false)
     setShowExportMenu(false)
     setShowTimeline(false)
+    setShowCalendar(false)
     dispatch({ type: 'go-home' })
     window.requestAnimationFrame(() =>
       document.getElementById('start-new-tree')?.focus(),
@@ -1248,6 +1252,16 @@ function App() {
               >
                 {t('timeline.open')}
               </button>
+              <button
+                className="button button--ghost"
+                type="button"
+                onClick={() => {
+                  calendarFromMenuRef.current = false
+                  setShowCalendar(true)
+                }}
+              >
+                {t('calendar.open')}
+              </button>
               <div className="export-more" ref={exportMenuRef}>
                 <button
                   ref={exportMenuButtonRef}
@@ -1408,6 +1422,17 @@ function App() {
                     >
                       {state.driveSource ? t('exportLocalAs') : t('exportAs')}
                     </button>
+                    <button
+                      className="export-menu__item"
+                      type="button"
+                      onClick={() => {
+                        calendarFromMenuRef.current = true
+                        setShowHeaderActionsMenu(false)
+                        setShowCalendar(true)
+                      }}
+                    >
+                      {t('calendar.open')}
+                    </button>
                     <div className="top-bar__menu-language">
                       <span>{t('language')}</span>
                       <LanguageToggle
@@ -1538,6 +1563,19 @@ function App() {
         <TimelineDialog
           tree={state.tree}
           onClose={() => setShowTimeline(false)}
+        />
+      )}
+      {showCalendar && (
+        <CalendarDialog
+          tree={state.tree}
+          onClose={() => {
+            setShowCalendar(false)
+            if (calendarFromMenuRef.current) {
+              window.requestAnimationFrame(() =>
+                headerActionsMenuButtonRef.current?.focus(),
+              )
+            }
+          }}
         />
       )}
       <Toast

@@ -143,6 +143,42 @@ describe('mobile header', () => {
     )
   })
 
+  it('opens the calendar from the mobile menu and restores focus on close', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await createTree(user)
+    const menuButton = screen.getByRole('button', { name: 'Header actions' })
+    expect(screen.queryByRole('button', { name: 'Calendar' })).toBeNull()
+    await user.click(menuButton)
+    await user.click(screen.getByRole('button', { name: 'Calendar' }))
+    expect(
+      screen.getByRole('dialog', { name: 'Family calendar' }),
+    ).toBeInTheDocument()
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(menuButton).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'Timeline' })).toBeInTheDocument()
+  })
+
+  it('opens the calendar beside the timeline on desktop', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await createTree(user)
+    const calendarButton = screen.getByRole('button', { name: 'Calendar' })
+    expect(screen.getByRole('button', { name: 'Timeline' })).toBeInTheDocument()
+    await user.click(calendarButton)
+    expect(
+      screen.getByRole('dialog', { name: 'Family calendar' }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(calendarButton).toHaveFocus())
+  })
+
   it('prevents navigating home while an export is in progress', async () => {
     const user = userEvent.setup()
     render(<App />)
