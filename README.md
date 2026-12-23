@@ -31,6 +31,9 @@ family diagram and its layout controls.
 Phones start in People view and larger screens start in Tree view; your manual
 choice is remembered in this browser.
 
+Open **Timeline** to play dated family events, and adjust playback speed from
+0.5 to 5 seconds per slide.
+
 Open **Calendar** beside Timeline on desktop, or from the header menu on mobile,
 to browse birth, death, and wedding anniversaries by month. Select a day to see
 its events, and find upcoming events within 30 days and recent events from the

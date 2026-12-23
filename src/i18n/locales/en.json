@@ -104,6 +104,8 @@
   "timeline.progress": "{{current}} of {{total}}",
   "timeline.play": "Play",
   "timeline.pause": "Pause",
+  "timeline.speed": "Playback speed",
+  "timeline.speedValue": "{{seconds}} s per slide",
   "timeline.previous": "Previous",
   "timeline.next": "Next",
   "timeline.empty": "There are no dated events in this tree yet.",

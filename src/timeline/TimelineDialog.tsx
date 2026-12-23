@@ -17,6 +17,7 @@ type TransitionIntent = 'next' | 'prev' | 'jump' | 'autoplay'
 
 const EXIT_TRANSITION_MS = 180
 const ENTER_TRANSITION_MS = 260
+const PLAYBACK_INTERVALS = [5000, 4000, 3000, 2000, 1000, 500] as const
 
 function getEventDescription(event: TimelineEvent, t: TFunction): string {
   if (event.type === 'marriage') {
@@ -48,6 +49,7 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
   const events = useMemo(() => getTimelineEvents(tree), [tree])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
+  const [speedIndex, setSpeedIndex] = useState(0)
   const [manualAnnouncement, setManualAnnouncement] = useState('')
   const [transitionPhase, setTransitionPhase] =
     useState<TransitionPhase>('idle')
@@ -73,6 +75,11 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
   const formattedDate = currentEvent
     ? formatPartialDate(currentEvent.date, i18n.language)
     : ''
+  const speedLabel = t('timeline.speedValue', {
+    seconds: new Intl.NumberFormat(i18n.language).format(
+      PLAYBACK_INTERVALS[speedIndex]! / 1000,
+    ),
+  })
 
   useEffect(() => {
     const previouslyFocused = previouslyFocusedRef.current
@@ -117,8 +124,13 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
         setTransitionPhase('idle')
         setPendingIndex(null)
         setCurrentIndex(nextIndex)
+        if (intent === 'autoplay' && nextIndex >= lastIndex) {
+          setIsPlaying(false)
+        }
         if (options.announce) announceCurrentEvent(nextIndex)
-        window.requestAnimationFrame(() => contentRef.current?.focus())
+        if (intent !== 'autoplay') {
+          window.requestAnimationFrame(() => contentRef.current?.focus())
+        }
         return
       }
 
@@ -163,33 +175,30 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
       setTransitionPhase('idle')
       setPendingIndex(null)
       setPendingAnnouncement(false)
-      contentRef.current?.focus()
+      if (transitionIntent !== 'autoplay') contentRef.current?.focus()
     }, ENTER_TRANSITION_MS)
     return () => window.clearTimeout(timer)
-  }, [transitionPhase])
+  }, [transitionIntent, transitionPhase])
+
+  const moveToIndexRef = useRef(moveToIndex)
+  useEffect(() => {
+    moveToIndexRef.current = moveToIndex
+  }, [moveToIndex])
 
   useEffect(() => {
     if (!isPlaying || !hasEvents) return
-    const timer = window.setInterval(() => {
-      if (transitionPhase !== 'idle') return
+    const timer = window.setTimeout(() => {
       if (currentIndex >= lastIndex) {
         setIsPlaying(false)
         return
       }
-      moveToIndex(currentIndex + 1, 'autoplay', {
+      moveToIndexRef.current(currentIndex + 1, 'autoplay', {
         pausePlayback: false,
         announce: false,
       })
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [
-    currentIndex,
-    hasEvents,
-    isPlaying,
-    lastIndex,
-    moveToIndex,
-    transitionPhase,
-  ])
+    }, PLAYBACK_INTERVALS[speedIndex])
+    return () => window.clearTimeout(timer)
+  }, [currentIndex, hasEvents, isPlaying, lastIndex, speedIndex])
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
@@ -351,6 +360,22 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
               >
                 {t('timeline.next')}
               </button>
+            </div>
+            <div className="timeline-dialog__speed">
+              <div className="timeline-dialog__speed-heading">
+                <label htmlFor="timeline-speed">{t('timeline.speed')}</label>
+                <span aria-hidden="true">{speedLabel}</span>
+              </div>
+              <input
+                id="timeline-speed"
+                type="range"
+                min={0}
+                max={PLAYBACK_INTERVALS.length - 1}
+                step={1}
+                value={speedIndex}
+                aria-valuetext={speedLabel}
+                onChange={(event) => setSpeedIndex(Number(event.target.value))}
+              />
             </div>
             <span className="visually-hidden" role="status" aria-live="polite">
               {manualAnnouncement}

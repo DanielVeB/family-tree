@@ -2076,6 +2076,33 @@ h1 {
   flex: 1 1 120px;
 }
 
+.timeline-dialog__speed {
+  margin-top: 16px;
+}
+
+.timeline-dialog__speed-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.timeline-dialog__speed input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--oak);
+}
+
+.timeline-dialog__speed input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
 .timeline-dialog__empty {
   padding-top: 24px;
 }
