@@ -35,7 +35,10 @@ describe('person-centered view', () => {
     await user.type(screen.getByLabelText('First name'), 'Anna')
     await user.click(screen.getByRole('button', { name: 'Create tree' }))
 
-    expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await user.click(personInfo('Anna'))
     const firstName = screen.getByLabelText('First name')
     await user.clear(firstName)
@@ -47,8 +50,8 @@ describe('person-centered view', () => {
     expect(screen.getByLabelText('First name')).toHaveValue('Anna Testowa')
     await user.click(within(panel).getByRole('button', { name: 'Save' }))
     expect(
-      screen.getByRole('heading', { name: 'Anna Testowa' }),
-    ).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Anna Testowa' }),
+    ).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'People' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -70,14 +73,18 @@ describe('person-centered view', () => {
     await user.type(screen.getByLabelText('First name'), 'Mia')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
     await user.click(personInfo('Mia'))
     await user.type(screen.getByLabelText('Last name'), 'Testowa')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(
-      screen.getByRole('heading', { name: 'Mia Testowa' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mia Testowa' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('deletes and restores the focused person without losing their family', async () => {
@@ -97,10 +104,16 @@ describe('person-centered view', () => {
         name: 'Delete',
       }),
     )
-    expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(screen.queryByLabelText('First name')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
   })
 
@@ -113,10 +126,14 @@ describe('person-centered view', () => {
     )
     await user.type(screen.getByLabelText('Imię'), 'Żaneta')
     await user.click(screen.getByRole('button', { name: 'Utwórz drzewo' }))
-    expect(screen.getByRole('heading', { name: 'Żaneta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Żaneta' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(
       screen.getByRole('button', { name: 'Żaneta' }),
-    ).toHaveAccessibleDescription('0 połączeń')
+    ).not.toHaveAccessibleDescription()
+    expect(personInfo('Żaneta')).toHaveAccessibleName('Info')
     await user.click(screen.getByRole('button', { name: 'Wszystkie osoby' }))
     expect(
       screen.getByRole('heading', { name: 'Część rodziny 1' }),
@@ -126,7 +143,7 @@ describe('person-centered view', () => {
     ).toBeInTheDocument()
   })
 
-  it('uses the heading info action and returns focus to it after editing', async () => {
+  it('uses the selected card info action and returns focus to it after editing', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
@@ -152,6 +169,51 @@ describe('person-centered view', () => {
     await waitFor(() => expect(info).toHaveFocus())
   })
 
+  it.each([360, 1280])(
+    'keeps the selected person and navigation usable at %ipx',
+    async (width) => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: width,
+      })
+      window.localStorage.setItem('family-tree-view-mode', 'focused')
+      const text = JSON.stringify({
+        version: 1,
+        nodes: [
+          {
+            id: 'fake-a',
+            data: { firstName: 'Anna', dateOfBirth: '1980-02-01' },
+            metaData: { layer: 0, order: 0 },
+          },
+        ],
+        edges: [],
+      })
+      const file = new File([text], 'fake.json', { type: 'application/json' })
+      Object.defineProperty(file, 'text', { value: async () => text })
+      const user = userEvent.setup()
+      render(<App />)
+      await user.upload(
+        screen.getByLabelText('Import a tree from a file', {
+          selector: 'input',
+        }),
+        file,
+      )
+      const selected = await screen.findByRole('button', { name: 'Anna' })
+      expect(selected).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('heading', { name: 'Anna' })).toBeNull()
+      expect(screen.getAllByText('b. 1980')).toHaveLength(1)
+      expect(personInfo('Anna')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
+      const directory = screen.getByRole('button', { name: 'All people' })
+      await user.click(directory)
+      expect(directory).toHaveAttribute('aria-expanded', 'true')
+      await user.keyboard('{Escape}')
+      expect(directory).toHaveFocus()
+      expect(directory).toHaveAttribute('aria-expanded', 'false')
+    },
+  )
+
   it('navigates to a node before opening its details', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -166,10 +228,16 @@ describe('person-centered view', () => {
     await user.click(personInfo('Anna'))
     expect(screen.getByLabelText('First name')).toHaveValue('Anna')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Anna' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await waitFor(() => expect(personInfo('Anna')).toHaveFocus())
     await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('lets spacer-only trees return to the canvas', async () => {
@@ -203,8 +271,10 @@ describe('person-centered view', () => {
   })
 
   function personInfo(name: string) {
-    const heading = screen.getByRole('heading', { name })
-    return within(heading.parentElement!).getByRole('button', { name: 'Info' })
+    const card = screen
+      .getByRole('button', { name })
+      .closest<HTMLElement>('.person-card')!
+    return within(card).getByRole('button', { name: 'Info' })
   }
 
   it('navigates a large imported tree and disconnected people without laying out the entire tree', async () => {
@@ -234,15 +304,21 @@ describe('person-centered view', () => {
     })
     await user.upload(input, file)
     expect(
-      await screen.findByRole('heading', { name: 'Fake0' }),
+      await screen.findByRole('button', { name: 'Fake0' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Fake1' }),
     ).toHaveAccessibleDescription('1 connection')
     await user.click(screen.getByRole('button', { name: 'Fake1' }))
-    expect(screen.getByRole('heading', { name: 'Fake1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fake1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByRole('heading', { name: 'Fake0' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fake0' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await user.click(screen.getByRole('button', { name: 'All people' }))
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'All people' })).toHaveFocus(),
@@ -251,9 +327,12 @@ describe('person-centered view', () => {
       screen.getByRole('heading', { name: 'Family part 2' }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fake51' }))
-    expect(screen.getByRole('heading', { name: 'Fake51' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fake51' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Fake51' })).toHaveFocus(),
+      expect(screen.getByRole('button', { name: 'Fake51' })).toHaveFocus(),
     )
     expect(computeLayout).toHaveBeenCalled()
     expect(
@@ -283,10 +362,13 @@ describe('person-centered view', () => {
       file,
     )
     expect(
-      await screen.findByRole('heading', { name: 'Fake0' }),
+      await screen.findByRole('button', { name: 'Fake0' }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fake1' }))
-    expect(screen.getByRole('heading', { name: 'Fake1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fake1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(computeLayout).toHaveBeenCalled()
     expect(
       computeLayout.mock.calls.every(([tree]) => tree.nodes.length <= 3),
@@ -329,7 +411,7 @@ describe('person-centered view', () => {
       file,
     )
     expect(
-      await screen.findByRole('heading', { name: 'Anna' }),
+      await screen.findByRole('button', { name: 'Anna' }),
     ).toBeInTheDocument()
     const miniTree = screen.getByRole('region', { name: 'Family tree canvas' })
     for (const name of ['Anna', 'Pat', 'Mia', 'Alex', 'Jan']) {
@@ -337,14 +419,15 @@ describe('person-centered view', () => {
     }
     expect(
       within(miniTree).getByRole('button', { name: 'Anna' }),
-    ).toHaveAccessibleDescription('3 connections')
+    ).not.toHaveAccessibleDescription()
     expect(
       within(miniTree).getByRole('button', { name: 'Mia' }),
     ).toHaveAccessibleDescription('3 connections')
     expect(
       within(miniTree).getByRole('button', { name: 'Jan' }),
     ).toHaveAccessibleDescription('2 connections')
-    expect(miniTree.querySelector('.person-card__control--info')).toBeNull()
+    expect(personInfo('Anna')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Anna' })).toBeNull()
     expect(computeLayout.mock.calls.at(-1)?.[2]).toBe('horizontal')
     const parentCard = within(miniTree)
       .getByRole('button', { name: 'Pat' })
@@ -369,7 +452,14 @@ describe('person-centered view', () => {
       ).not.toBeInTheDocument()
     }
     await user.click(within(miniTree).getByRole('button', { name: 'Mia' }))
-    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(personInfo('Mia')).toBeInTheDocument()
+    expect(
+      within(miniTree).getByRole('button', { name: 'Anna' }),
+    ).toHaveAccessibleDescription('3 connections')
     for (const name of ['Mia', 'Pat', 'Anna', 'Sam', 'Ola']) {
       expect(within(miniTree).getByRole('button', { name })).toBeInTheDocument()
     }
@@ -384,10 +474,13 @@ describe('person-centered view', () => {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
     await user.click(screen.getByRole('button', { name: 'Kim' }))
-    expect(screen.getByRole('heading', { name: 'Kim' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kim' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(
       screen.getByRole('button', { name: 'Kim' }),
-    ).toHaveAccessibleDescription('0 connections')
+    ).not.toHaveAccessibleDescription()
     await user.click(screen.getByRole('button', { name: 'Tree' }))
     expect(
       screen.getByRole('button', { name: 'Vertical view' }),
@@ -507,7 +600,7 @@ describe('person-centered view', () => {
       file,
     )
     expect(
-      await screen.findByRole('heading', { name: 'Anna' }),
+      await screen.findByRole('button', { name: 'Anna' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Mia' }),

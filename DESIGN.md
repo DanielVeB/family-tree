@@ -99,6 +99,7 @@ The core component of the app.
 - Hover (desktop): border becomes `--border-strong`
 - Selected: 2px `--ring` outline
 - Avatar fallback: initials on `--tint-faint` background
+- In the person-centered mini tree, the selected card has an info action in place of its connection count; the person's name and dates are not repeated above the tree.
 
 ### Panel (detail view, forms, dialogs)
 

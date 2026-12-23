@@ -1878,14 +1878,7 @@ function focusPersonControl(
     move: 'person-card__control--move',
   }[control]
   const person = document.getElementById(`person-${personId}`)
-  const headingInfo = document.querySelector<HTMLButtonElement>(
-    '.focused-view__info',
-  )
-  const target =
-    person?.querySelector<HTMLButtonElement>(`.${className}`) ??
-    (control === 'info' && headingInfo?.dataset.personId === personId
-      ? headingInfo
-      : null)
+  const target = person?.querySelector<HTMLButtonElement>(`.${className}`)
   target?.focus()
 }
 

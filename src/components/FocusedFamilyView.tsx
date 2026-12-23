@@ -34,7 +34,6 @@ export default function FocusedFamilyView({
       ? 'vertical'
       : 'horizontal',
   )
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const directoryButtonRef = useRef<HTMLButtonElement>(null)
   const directoryHeadingRef = useRef<HTMLHeadingElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
@@ -52,7 +51,11 @@ export default function FocusedFamilyView({
     setDirectoryOpen(false)
     window.requestAnimationFrame(() => {
       if (viewRef.current) viewRef.current.scrollTop = 0
-      headingRef.current?.focus({ preventScroll: true })
+      viewRef.current
+        ?.querySelector<HTMLButtonElement>(
+          '.person-card--selected .person-card__identity',
+        )
+        ?.focus({ preventScroll: true })
     })
   }
 
@@ -63,7 +66,11 @@ export default function FocusedFamilyView({
     onSelect(id)
     window.requestAnimationFrame(() => {
       if (viewRef.current) viewRef.current.scrollTop = 0
-      headingRef.current?.focus({ preventScroll: true })
+      viewRef.current
+        ?.querySelector<HTMLButtonElement>(
+          '.person-card--selected .person-card__identity',
+        )
+        ?.focus({ preventScroll: true })
     })
   }
 
@@ -109,16 +116,27 @@ export default function FocusedFamilyView({
         >
           <div className="focused-view__navigation">
             <button
-              className="button button--ghost"
+              className="button button--ghost focused-view__nav-button"
               type="button"
               disabled={validHistory.length === 0 || directoryOpen}
               onClick={goBack}
             >
-              {t('focused.back')}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M19 12H5m7-7-7 7 7 7" />
+              </svg>
+              <span>{t('focused.back')}</span>
             </button>
             <button
               ref={directoryButtonRef}
-              className="button button--ghost"
+              className="button button--ghost focused-view__nav-button"
               type="button"
               aria-expanded={directoryOpen}
               onClick={() => {
@@ -135,9 +153,23 @@ export default function FocusedFamilyView({
                 }
               }}
             >
-              {directoryOpen
-                ? t('focused.closeDirectory')
-                : t('focused.directory')}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="9" cy="8" r="3" />
+                <path d="M3 19v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 2a5 5 0 0 1 3 5v1" />
+              </svg>
+              <span>
+                {directoryOpen
+                  ? t('focused.closeDirectory')
+                  : t('focused.directory')}
+              </span>
             </button>
           </div>
           {directoryOpen ? (
@@ -169,43 +201,24 @@ export default function FocusedFamilyView({
               ))}
             </section>
           ) : person ? (
-            <>
-              <section className="focused-view__identity">
-                <div className="focused-view__identity-heading">
-                  <h1 ref={headingRef} tabIndex={-1}>
-                    {getDisplayName(person)}
-                  </h1>
-                  <button
-                    type="button"
-                    className="icon-pill focused-view__info"
-                    data-person-id={person.id}
-                    aria-label={t('nodeActions.info')}
-                    title={t('nodeActions.info')}
-                    onClick={() => onEdit(person)}
-                  >
-                    <span aria-hidden="true">ℹ</span>
-                  </button>
-                </div>
-                {years(person) && <p>{years(person)}</p>}
-              </section>
-              <FocusedTree
-                tree={tree}
-                focusedId={person.id}
-                orientation={orientation}
-                onChangeOrientation={(next) => {
-                  setOrientation(next)
-                  window.localStorage.setItem(
-                    'family-tree-focused-orientation',
-                    next,
-                  )
-                }}
-                scale={scale}
-                onScaleChange={setScale}
-                scrollRef={viewRef}
-                controlsHost={controlsHost}
-                onSelect={navigate}
-              />
-            </>
+            <FocusedTree
+              tree={tree}
+              focusedId={person.id}
+              orientation={orientation}
+              onChangeOrientation={(next) => {
+                setOrientation(next)
+                window.localStorage.setItem(
+                  'family-tree-focused-orientation',
+                  next,
+                )
+              }}
+              scale={scale}
+              onScaleChange={setScale}
+              scrollRef={viewRef}
+              controlsHost={controlsHost}
+              onSelect={navigate}
+              onEdit={onEdit}
+            />
           ) : (
             <section>
               <p>{t('focused.noPeople')}</p>

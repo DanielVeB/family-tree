@@ -12,7 +12,7 @@ import { computeFocusedLayout } from '../layout/computeFocusedLayout'
 import { type LayoutOrientation } from '../layout/computeLayout'
 import { formatDateYears, formatPartialDate } from '../model/dates'
 import { getFocusedTree } from '../model/focusedView'
-import { getDisplayName, type FamilyTree } from '../model/tree'
+import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
 
 const cardWidth = 160
 
@@ -26,6 +26,7 @@ export default function FocusedTree({
   scrollRef,
   controlsHost,
   onSelect,
+  onEdit,
 }: {
   tree: FamilyTree
   focusedId: string
@@ -36,6 +37,7 @@ export default function FocusedTree({
   scrollRef: RefObject<HTMLDivElement | null>
   controlsHost: HTMLDivElement | null
   onSelect: (id: string) => void
+  onEdit: (person: PersonNode) => void
 }) {
   const { t, i18n } = useTranslation()
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -367,7 +369,11 @@ export default function FocusedTree({
                   type="button"
                   className="person-card__identity"
                   aria-label={name}
-                  aria-describedby={`focused-tree-connections-${index}`}
+                  aria-describedby={
+                    person.id !== focusedId
+                      ? `focused-tree-connections-${index}`
+                      : undefined
+                  }
                   aria-pressed={person.id === focusedId}
                   onClick={() => onSelect(person.id)}
                 >
@@ -381,15 +387,29 @@ export default function FocusedTree({
                     )}
                   </span>
                 </button>
-                <div className="focused-tree__connections">
-                  <span aria-hidden="true">+ {count}</span>
-                  <span
-                    className="visually-hidden"
-                    id={`focused-tree-connections-${index}`}
-                  >
-                    {t('focused.connections', { count })}
-                  </span>
-                </div>
+                {person.id === focusedId ? (
+                  <div className="person-card__controls">
+                    <button
+                      type="button"
+                      className="person-card__control person-card__control--info focused-tree__info"
+                      aria-label={t('nodeActions.info')}
+                      title={t('nodeActions.info')}
+                      onClick={() => onEdit(person)}
+                    >
+                      <span aria-hidden="true">ℹ</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="focused-tree__connections">
+                    <span aria-hidden="true">+ {count}</span>
+                    <span
+                      className="visually-hidden"
+                      id={`focused-tree-connections-${index}`}
+                    >
+                      {t('focused.connections', { count })}
+                    </span>
+                  </div>
+                )}
               </div>
             )
           })}

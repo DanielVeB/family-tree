@@ -23,9 +23,10 @@ siblings, partners, and children. Use the orientation and zoom controls to
 adjust the mini tree, or pinch to zoom. Its orientation is remembered separately
 from the full tree. Select a person to
 see their tree, or use the info button beside their name to edit their details.
-The `+` number on a card counts all stored connections to that person; it can
-differ from the number of people shown because some siblings are inferred and
-two people can have more than one connection. Open **All people** to browse the
+The `+` number on another person's card counts all stored connections to that
+person; it can differ from the number of people shown because some siblings
+are inferred and two people can have more than one connection. The selected
+person's card shows an info button instead. Open **All people** to browse the
 whole family by part and generation. Use **Tree** to return to the pannable
 family diagram and its layout controls.
 Phones start in People view and larger screens start in Tree view; your manual
