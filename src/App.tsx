@@ -58,6 +58,7 @@ import { getExportStatus, isTreeDirty } from './state/exportStatus'
 import { type LayoutOrientation } from './layout/computeLayout'
 
 const orientationStorageKey = 'family-tree-orientation'
+const compactHeaderBreakpoint = 1024
 
 function detectInitialOrientation(
   savedOrientation: string | null,
@@ -94,6 +95,7 @@ interface AppState {
 
 type AppAction =
   | { type: 'create'; tree: FamilyTree }
+  | { type: 'go-home' }
   | { type: 'select'; selectedId: string | null }
   | { type: 'add-relative'; tree: FamilyTree; selectedId: string }
   | { type: 'edit-person'; tree: FamilyTree }
@@ -117,6 +119,20 @@ type AppAction =
 
 function reducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
+    case 'go-home':
+      return {
+        tree: createEmptyTree(),
+        selectedId: null,
+        revision: 0,
+        exportedRevision: null,
+        exportedAt: null,
+        exportTarget: null,
+        driveSource: null,
+        loadedFromFile: false,
+        viewKey: state.viewKey + 1,
+        undo: null,
+        hasUnexportedEditOrDelete: false,
+      }
     case 'create':
       return {
         tree: action.tree,
@@ -250,6 +266,40 @@ function reducer(state: AppState, action: AppAction): AppState {
   }
 }
 
+function LanguageToggle({
+  language,
+  onChange,
+  label,
+  english,
+  polish,
+}: {
+  language: string
+  onChange: (language: 'en' | 'pl') => void
+  label: string
+  english: string
+  polish: string
+}) {
+  return (
+    <div className="language-toggle" role="group" aria-label={label}>
+      <button
+        type="button"
+        aria-pressed={language === 'en'}
+        onClick={() => onChange('en')}
+      >
+        {english}
+      </button>
+      <span aria-hidden="true">|</span>
+      <button
+        type="button"
+        aria-pressed={language === 'pl'}
+        onClick={() => onChange('pl')}
+      >
+        {polish}
+      </button>
+    </div>
+  )
+}
+
 function App() {
   const { i18n, t } = useTranslation()
   const [state, dispatch] = useReducer(reducer, {
@@ -266,6 +316,10 @@ function App() {
     hasUnexportedEditOrDelete: false,
   })
   const [showNewTreeDialog, setShowNewTreeDialog] = useState(false)
+  const [showHomeConfirmation, setShowHomeConfirmation] = useState(false)
+  const [isMobileHeader, setIsMobileHeader] = useState(
+    () => window.innerWidth < compactHeaderBreakpoint,
+  )
   const [showTimeline, setShowTimeline] = useState(false)
   const [orientation, setOrientation] = useState<LayoutOrientation>(() =>
     detectInitialOrientation(
@@ -298,6 +352,7 @@ function App() {
   const importInputRef = useRef<HTMLInputElement>(null)
   const importButtonRef = useRef<HTMLButtonElement>(null)
   const exportButtonRef = useRef<HTMLButtonElement>(null)
+  const homeButtonRef = useRef<HTMLButtonElement>(null)
   const exportMenuButtonRef = useRef<HTMLButtonElement>(null)
   const exportMenuRef = useRef<HTMLDivElement>(null)
   const headerActionsMenuButtonRef = useRef<HTMLButtonElement>(null)
@@ -322,6 +377,16 @@ function App() {
   useEffect(() => {
     document.title = t('documentTitle')
   }, [i18n.language, t])
+
+  useEffect(() => {
+    const updateHeader = () => {
+      setIsMobileHeader(window.innerWidth < compactHeaderBreakpoint)
+      setShowHeaderActionsMenu(false)
+      setShowExportMenu(false)
+    }
+    window.addEventListener('resize', updateHeader)
+    return () => window.removeEventListener('resize', updateHeader)
+  }, [])
 
   useEffect(() => {
     const focusTarget = focusAfterTreeActionRef.current
@@ -429,6 +494,23 @@ function App() {
     window.localStorage.setItem('family-tree-language', language)
     void i18n.changeLanguage(language)
   }
+
+  function goHome() {
+    clearToast()
+    setShowHomeConfirmation(false)
+    setShowHeaderActionsMenu(false)
+    setShowExportMenu(false)
+    setShowTimeline(false)
+    dispatch({ type: 'go-home' })
+    window.requestAnimationFrame(() =>
+      document.getElementById('start-new-tree')?.focus(),
+    )
+  }
+
+  const cancelHomeConfirmation = useCallback(() => {
+    setShowHomeConfirmation(false)
+    window.requestAnimationFrame(() => homeButtonRef.current?.focus())
+  }, [])
 
   const changeOrientation = (nextOrientation: LayoutOrientation) => {
     setOrientation(nextOrientation)
@@ -637,6 +719,20 @@ function App() {
     showToast({ kind: 'export-success', filename: target.name, updated, duplicateHint })
   }
 
+  function finishLocalExport(
+    target: ExportTarget,
+    updated: boolean,
+    tree: FamilyTree,
+    savedAt: Date,
+    duplicateHint = false,
+  ) {
+    if (state.driveSource) {
+      showToast({ kind: 'export-success', filename: target.name, updated, duplicateHint })
+      return
+    }
+    finishSave(target, updated, tree, savedAt, duplicateHint)
+  }
+
   function handleExportError(error: unknown) {
     if (error instanceof ZodError) {
       console.error('Tree validation failed before export.')
@@ -711,7 +807,7 @@ function App() {
       })
         .then((result) => {
           if (result.kind === 'cancelled') return
-          finishSave(result.target, result.updated, treeToSave, savedAt)
+          finishLocalExport(result.target, result.updated, treeToSave, savedAt)
         })
         .catch((error: unknown) => {
           if (error instanceof FileExportError && error.forgetHandle) {
@@ -736,7 +832,7 @@ function App() {
 
     try {
       startTreeDownload(text, state.exportTarget.name)
-      finishSave(state.exportTarget, false, treeToSave, savedAt, true)
+      finishLocalExport(state.exportTarget, false, treeToSave, savedAt, true)
     } catch (error) {
       handleExportError(error)
     } finally {
@@ -809,7 +905,7 @@ function App() {
     if (!pendingExport) return
     try {
       startTreeDownload(pendingExport.text, filename)
-      finishSave(
+      finishLocalExport(
         { ...pendingExport.exportTarget, name: filename },
         false,
         pendingExport.tree,
@@ -932,7 +1028,7 @@ function App() {
   const cancelImportConfirmation = useCallback(() => {
     setPendingImport(null)
     window.requestAnimationFrame(() => {
-      if (window.innerWidth < 640) {
+      if (window.innerWidth < compactHeaderBreakpoint) {
         headerActionsMenuButtonRef.current?.focus()
       } else {
         importButtonRef.current?.focus()
@@ -948,8 +1044,8 @@ function App() {
       : status === 'never'
         ? t('exportStatusNever')
         : status === 'dirty'
-          ? t('exportStatusDirty')
-          : t('exportStatusDone', {
+          ? t(state.driveSource ? 'driveStatusDirty' : 'exportStatusDirty')
+          : t(state.driveSource ? 'driveStatusDone' : 'exportStatusDone', {
               time: state.exportedAt
                 ? new Intl.DateTimeFormat(i18n.language, {
                     hour: '2-digit',
@@ -971,12 +1067,37 @@ function App() {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <a className="wordmark" href={import.meta.env.BASE_URL}>
+        <button
+          ref={homeButtonRef}
+          className="wordmark"
+          type="button"
+          disabled={exportBusy}
+          aria-label={t('homeLabel')}
+          onClick={() => {
+            if (!hasTree) return
+            if (hasUnexportedChanges) setShowHomeConfirmation(true)
+            else goHome()
+          }}
+        >
+          <span className="wordmark__logo" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 20v-9m-4 9h8M12 15l-4-3m4 0 4-3" />
+              <circle cx="7" cy="10" r="2.5" />
+              <circle cx="16.5" cy="7.5" r="2.5" />
+              <circle cx="11" cy="5.5" r="2.5" />
+            </svg>
+          </span>
           <span className="wordmark__full">{t('appName')}</span>
-          <span className="wordmark__compact">{t('appNameShort')}</span>
-        </a>
+        </button>
         <div className="top-bar__actions">
-          {hasTree && (
+          {hasTree && !isMobileHeader && (
             <div className="export-controls">
               <span className="export-status" aria-live="polite">
                 {statusText}
@@ -1063,104 +1184,122 @@ function App() {
               </div>
             </div>
           )}
-          {hasTree && (
-            <div className="top-bar__mobile-actions" ref={headerActionsMenuRef}>
+          {hasTree && isMobileHeader && (
+            <>
               <button
-                ref={headerActionsMenuButtonRef}
-                className="icon-pill top-bar__menu-trigger"
+                className="button button--ghost top-bar__primary-action"
                 type="button"
-                aria-label={t('headerActionsMenuLabel')}
-                aria-expanded={showHeaderActionsMenu}
-                aria-controls={
-                  showHeaderActionsMenu ? 'header-actions-menu' : undefined
-                }
-                onClick={() => {
-                  setShowExportMenu(false)
-                  setShowHeaderActionsMenu((open) => !open)
-                }}
+                aria-label={t('timeline.open')}
+                onClick={() => setShowTimeline(true)}
               >
-                <span aria-hidden="true">☰</span>
+                {t('timeline.open')}
               </button>
-              {showHeaderActionsMenu && (
-                <div
-                  className="panel top-bar__mobile-menu"
-                  id="header-actions-menu"
+              <button
+                ref={exportButtonRef}
+                className={`button button--ghost export-button top-bar__primary-action${hasUnexportedChanges ? ' export-button--dirty' : ''}`}
+                type="button"
+                disabled={exportBusy}
+                aria-label={
+                  state.driveSource
+                    ? t('driveSaveButtonLabel')
+                    : t('exportButtonLabel')
+                }
+                aria-describedby={
+                  hasUnexportedChanges ? 'mobile-save-status' : undefined
+                }
+                onClick={saveTree}
+              >
+                {state.driveSource ? t('save') : t('exportButton')}
+              </button>
+              <span
+                className="visually-hidden"
+                id="mobile-save-status"
+                aria-live="polite"
+              >
+                {hasUnexportedChanges ? statusText : ''}
+              </span>
+              <div
+                className="top-bar__mobile-actions"
+                ref={headerActionsMenuRef}
+              >
+                <button
+                  ref={headerActionsMenuButtonRef}
+                  className="icon-pill top-bar__menu-trigger"
+                  type="button"
+                  aria-label={t('headerActionsMenuLabel')}
+                  aria-expanded={showHeaderActionsMenu}
+                  aria-controls={
+                    showHeaderActionsMenu ? 'header-actions-menu' : undefined
+                  }
+                  onClick={() => {
+                    setShowExportMenu(false)
+                    setShowHeaderActionsMenu((open) => !open)
+                  }}
                 >
-                  <p className="top-bar__mobile-menu-status">{statusText}</p>
-                  <p className="top-bar__mobile-menu-source">
-                    {sourceText}
-                    {driveConnectionText ? ` · ${driveConnectionText}` : ''}
-                  </p>
-                  <button
-                    className="export-menu__item"
-                    type="button"
-                    onClick={openImportPicker}
+                  <span aria-hidden="true">☰</span>
+                </button>
+                {showHeaderActionsMenu && (
+                  <div
+                    className="panel top-bar__mobile-menu"
+                    id="header-actions-menu"
                   >
-                    {t('importButton')}
-                  </button>
-                  <button
-                    className="export-menu__item"
-                    type="button"
-                    onClick={openDriveLinkDialog}
-                  >
-                    {t('driveLink.openButton')}
-                  </button>
-                  <button
-                    className="export-menu__item"
-                    type="button"
-                    disabled={exportBusy}
-                    onClick={() => {
-                      setShowHeaderActionsMenu(false)
-                      void saveTree()
-                    }}
-                  >
-                    {state.driveSource ? t('driveSaveButton') : t('exportButton')}
-                  </button>
-                  <button
-                    className="export-menu__item"
-                    type="button"
-                    onClick={() => {
-                      setShowHeaderActionsMenu(false)
-                      setShowTimeline(true)
-                    }}
-                  >
-                    {t('timeline.open')}
-                  </button>
-                  <button
-                    className="export-menu__item"
-                    type="button"
-                    onClick={() => {
-                      setShowHeaderActionsMenu(false)
-                      exportTree(true)
-                    }}
-                  >
-                    {state.driveSource ? t('exportLocalAs') : t('exportAs')}
-                  </button>
-                </div>
-              )}
-            </div>
+                    <p className="top-bar__mobile-menu-status">{statusText}</p>
+                    <p className="top-bar__mobile-menu-source">
+                      {sourceText}
+                      {driveConnectionText ? ` · ${driveConnectionText}` : ''}
+                    </p>
+                    {state.driveSource ? (
+                      <button
+                        className="export-menu__item"
+                        type="button"
+                        onClick={openDriveLinkDialog}
+                      >
+                        {t('driveLink.openButton')}
+                      </button>
+                    ) : (
+                      <button
+                        className="export-menu__item"
+                        type="button"
+                        onClick={openImportPicker}
+                      >
+                        {t('importButton')}
+                      </button>
+                    )}
+                    <button
+                      className="export-menu__item"
+                      type="button"
+                      disabled={exportBusy}
+                      onClick={() => {
+                        setShowHeaderActionsMenu(false)
+                        exportTree(true)
+                      }}
+                    >
+                      {state.driveSource ? t('exportLocalAs') : t('exportAs')}
+                    </button>
+                    <div className="top-bar__menu-language">
+                      <span>{t('language')}</span>
+                      <LanguageToggle
+                        language={i18n.language}
+                        onChange={changeLanguage}
+                        label={t('language')}
+                        english={t('englishShort')}
+                        polish={t('polishShort')}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
           )}
-          <div
-            className="language-toggle"
-            role="group"
-            aria-label={t('language')}
-          >
-            <button
-              type="button"
-              aria-pressed={i18n.language === 'en'}
-              onClick={() => changeLanguage('en')}
-            >
-              {t('englishShort')}
-            </button>
-            <span aria-hidden="true">|</span>
-            <button
-              type="button"
-              aria-pressed={i18n.language === 'pl'}
-              onClick={() => changeLanguage('pl')}
-            >
-              {t('polishShort')}
-            </button>
-          </div>
+          {(!hasTree || !isMobileHeader) && (
+            <LanguageToggle
+              language={i18n.language}
+              onChange={changeLanguage}
+              label={t('language')}
+              english={t('englishShort')}
+              polish={t('polishShort')}
+            />
+          )}
         </div>
       </header>
 
@@ -1241,6 +1380,13 @@ function App() {
         <ReplaceTreeDialog
           onReplace={() => applyImport(pendingImport)}
           onCancel={cancelImportConfirmation}
+        />
+      )}
+      {showHomeConfirmation && (
+        <ReplaceTreeDialog
+          purpose="home"
+          onReplace={goHome}
+          onCancel={cancelHomeConfirmation}
         />
       )}
       {showDriveLinkDialog && (

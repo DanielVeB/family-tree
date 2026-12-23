@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 interface ReplaceTreeDialogProps {
   onReplace: () => void
   onCancel: () => void
+  purpose?: 'import' | 'home'
 }
 
 export default function ReplaceTreeDialog({
   onReplace,
   onCancel,
+  purpose = 'import',
 }: ReplaceTreeDialogProps) {
   const { t } = useTranslation()
   const cancelButtonRef = useRef<HTMLButtonElement>(null)
@@ -38,7 +40,9 @@ export default function ReplaceTreeDialog({
         aria-modal="true"
         aria-labelledby="replace-tree-title"
       >
-        <h2 id="replace-tree-title">{t('importConfirmTitle')}</h2>
+        <h2 id="replace-tree-title">
+          {t(purpose === 'home' ? 'homeConfirmTitle' : 'importConfirmTitle')}
+        </h2>
         <p>{t('importConfirmText')}</p>
         <div className="form-actions">
           <button
@@ -46,7 +50,7 @@ export default function ReplaceTreeDialog({
             type="button"
             onClick={onReplace}
           >
-            {t('importReplace')}
+            {t(purpose === 'home' ? 'homeConfirmAction' : 'importReplace')}
           </button>
           <button
             ref={cancelButtonRef}

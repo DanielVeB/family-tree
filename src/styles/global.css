@@ -98,6 +98,7 @@ a:focus-visible {
 
 .export-controls {
   display: flex;
+  min-width: 0;
   align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
@@ -123,6 +124,18 @@ a:focus-visible {
   right: 0;
   width: min(280px, calc(100vw - 24px));
   padding: 8px;
+}
+
+.top-bar__menu-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 8px 0 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .top-bar__mobile-menu-status,
@@ -177,9 +190,12 @@ a:focus-visible {
 }
 
 .export-source {
+  min-width: 0;
+  max-width: 200px;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .drive-link-dialog h2 {
@@ -268,13 +284,31 @@ a:focus-visible {
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--oak);
   font-size: 16px;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.wordmark__compact {
-  display: none;
+.wordmark__logo {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--tint-faint);
+}
+
+.wordmark__logo svg {
+  width: 24px;
+  height: 24px;
 }
 
 .language-toggle {
@@ -1822,23 +1856,49 @@ h1 {
   }
 }
 
-@media (max-width: 639px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .export-status,
+  .export-source {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 1023px) {
   .top-bar {
     gap: 8px;
-    padding-top: calc(8px + env(safe-area-inset-top));
+    padding: calc(8px + env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right)) 8px
+      max(16px, env(safe-area-inset-left));
   }
 
-  .top-bar__actions,
-  .export-controls {
-    gap: 4px;
+  .top-bar__actions {
+    gap: 8px;
   }
 
-  .export-controls {
+  .wordmark__full {
     display: none;
+  }
+
+  .top-bar__primary-action {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    white-space: nowrap;
   }
 
   .top-bar__mobile-actions {
     display: block;
+  }
+
+  .top-bar__menu-trigger {
+    border-radius: var(--radius-control);
   }
 
   .export-status,
@@ -1852,7 +1912,9 @@ h1 {
     white-space: nowrap;
     clip-path: inset(50%);
   }
+}
 
+@media (max-width: 639px) {
   .export-toast {
     right: 16px;
     left: 16px;
@@ -1935,39 +1997,8 @@ h1 {
 }
 
 @media (max-width: 359px) {
-  .wordmark {
-    font-size: 14px;
-  }
-
-  .wordmark__full {
-    display: none;
-  }
-
-  .wordmark__compact {
-    display: inline;
-  }
-
-  .import-button,
-  .drive-link-button,
-  .export-button,
-  .timeline-button {
-    width: 44px;
-    padding: 0;
-    font-size: 0;
-  }
-
-  .import-button::before {
-    font-size: 20px;
-    content: '⤓';
-  }
-
-  .drive-link-button::before {
-    font-size: 18px;
-    content: '⌁';
-  }
-
-  .export-button::before {
-    font-size: 20px;
-    content: '⤒';
+  .top-bar__primary-action {
+    padding-right: 8px;
+    padding-left: 8px;
   }
 }

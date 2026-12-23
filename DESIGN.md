@@ -122,7 +122,7 @@ The core component of the app.
 ### Navigation
 
 - **Desktop:** slim top bar on cream, wordmark left, primary "Add person" button right, 1px `--border` bottom divider.
-- **Mobile:** same top bar with title, plus a floating icon pill for "Add person" in the bottom-right corner. Keep any menu to a hamburger with 6px radius.
+- **Mobile and tablet:** compact logo, timeline, and source-specific save/export action in the top bar. Place secondary file actions and the language toggle in a 6px-radius hamburger menu. Keep the floating add action in the bottom-right corner.
 
 ## 5. Layout
 
