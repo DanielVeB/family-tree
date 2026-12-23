@@ -135,7 +135,7 @@ In scope:
 1. **Import** a `.json` file (file picker and drag-and-drop on desktop). Validate with zod. On failure, show a clear, friendly error and keep the current tree untouched.
 2. **Export** the current tree as a `.json` file. The default name is `family-tree-YYYY-MM-DD.json`; users can choose a name, and repeat exports overwrite the same file where the browser supports it.
 3. **View** the nodes and relationship edges on a pannable, zoomable canvas with person cards and connector lines.
-4. **Select** a person to open the detail view (bottom sheet on mobile, side panel on desktop).
+4. **Select** a person to open the detail view (full screen on phones, side panel on desktop).
 5. **Add** a person (as parent, partner, child, or sibling of the selected person) and a standalone first person for an empty tree.
 6. **Edit** a person's fields.
 7. **Person details:** gender chosen from the first name with configurable exceptions, plus optional dates of birth and death.
@@ -145,7 +145,7 @@ In scope:
 11. **Start empty or load sample:** a "Try with sample data" action that loads fake data bundled with the app.
 12. **PWA:** installable and works offline after the first load.
 13. **Language switcher:** English and Polish, with automatic first-visit detection and a persistent manual choice (see section 7a).
-14. **Wedding date:** an optional partial date on a marriage connection, editable when adding a partner or from either partner's actions.
+14. **Wedding date:** an optional partial date on a marriage connection, editable from either partner's person details.
 
 Out of scope for v1 (do not build unless asked): accounts, cloud sync, collaboration, photo upload, GEDCOM import/export, printing/PDF, search across huge trees, languages other than English and Polish, dark mode.
 

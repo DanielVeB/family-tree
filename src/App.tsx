@@ -451,7 +451,6 @@ function App() {
     answers: ConnectionAnswers,
     centers: Record<string, number>,
     side?: 'left' | 'right',
-    dateOfMarriage?: string,
   ) {
     const result = addRelativeWithResult(
       state.tree,
@@ -461,7 +460,6 @@ function App() {
       answers,
       centers,
       side,
-      dateOfMarriage,
     )
     const tree = result.tree
     clearToast()

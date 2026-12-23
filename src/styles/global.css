@@ -1901,6 +1901,39 @@ h1 {
   }
 }
 
+@media (max-width: 639px), (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  .tree-workspace:has(.detail-panel--person-details) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-panel--person-details {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    padding: max(24px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+  }
+
+  .detail-panel--person-details .detail-panel__close {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  .detail-panel--person-details .relative-form .form-actions {
+    bottom: -16px;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+}
+
 @media (max-width: 359px) {
   .wordmark {
     font-size: 14px;

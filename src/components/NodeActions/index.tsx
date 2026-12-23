@@ -108,7 +108,6 @@ function RelativeIcon({ kind }: { kind: 'parent' | 'child' }) {
 const childrenMap: Record<string, ReactNode> = {
   'add-parent': <RelativeIcon kind="parent" />,
   'add-child': <RelativeIcon kind="child" />,
-  'wedding-date': '▦',
   info: 'ℹ',
   delete: '⌫',
   move: '✦',
@@ -121,9 +120,7 @@ interface NodeActionsProps {
   cardWidth: number
   cardHeight: number
   selectedHasTwoParents: boolean
-  hasPartners: boolean
   onAddRelative: (kind: RelativeKind, side?: 'left' | 'right') => void
-  onWeddingDate: () => void
 }
 
 export function NodeActions({
@@ -133,9 +130,7 @@ export function NodeActions({
   cardWidth,
   cardHeight,
   selectedHasTwoParents,
-  hasPartners,
   onAddRelative,
-  onWeddingDate,
 }: NodeActionsProps) {
   const { t } = useTranslation()
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null)
@@ -190,13 +185,6 @@ export function NodeActions({
     >
       {actionButtons.map((button) => {
         const visible = activeTooltip === button.id
-        const onClickAction = () => {
-          if (button.kind === 'parent' || button.kind === 'child') {
-            onAddRelative(button.kind)
-          } else {
-            onAddRelative(button.kind, button.side)
-          }
-        }
 
         return (
           <div
@@ -222,7 +210,7 @@ export function NodeActions({
                   setActiveTooltip(null)
                 }
               }}
-              onClick={onClickAction}
+              onClick={() => onAddRelative(button.kind)}
             />
           </div>
         )
@@ -256,26 +244,6 @@ export function NodeActions({
           </button>
         </div>
       ))}
-      {hasPartners && (
-        <div
-          className="node-action-button-shell"
-          style={{
-            left: cardLeft + cardWidth - actionSize,
-            top: cardTop - gap - actionSize,
-          }}
-        >
-          <NodeActionButton
-            id="wedding-date"
-            tooltip={t('weddingDate.manage')}
-            placement="top"
-            visible={activeTooltip === 'wedding-date'}
-            onActivate={(value) =>
-              setActiveTooltip(value === 'wedding-date' ? value : null)
-            }
-            onClick={onWeddingDate}
-          />
-        </div>
-      )}
     </div>
   )
 }

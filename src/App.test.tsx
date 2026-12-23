@@ -209,7 +209,7 @@ describe('start tree and add a relative', () => {
     },
   )
 
-  it('adds, edits, clears, and undoes a partner wedding date', async () => {
+  it('manages wedding dates only from either person’s details', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
@@ -221,14 +221,25 @@ describe('start tree and add a relative', () => {
     )
 
     await user.type(screen.getByLabelText('First name'), 'Jan')
+    expect(document.getElementById('wedding-date-day')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await user.click(screen.getByRole('button', { name: 'Anna' }))
+    expect(screen.queryByRole('button', { name: 'Wedding dates' })).toBeNull()
+    await user.click(getPersonActionButton('Anna', 'info'))
+    await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByLabelText('First name')).toHaveValue('Anna')
+    await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Wedding date with Jan: Not set' }),
+    )
     await user.type(document.getElementById('wedding-date-day')!, '23')
     await user.type(document.getElementById('wedding-date-month')!, '6')
     await user.type(document.getElementById('wedding-date-year')!, '2001')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Jun 23, 2001')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Anna' }))
-    await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
     await user.click(
       screen.getByRole('button', {
         name: 'Wedding date with Jan: Jun 23, 2001',
@@ -244,6 +255,8 @@ describe('start tree and add a relative', () => {
     expect(await screen.findByText('Jun 23, 2001')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Jan' }))
+    expect(screen.queryByRole('button', { name: 'Wedding dates' })).toBeNull()
+    await user.click(getPersonActionButton('Jan', 'info'))
     await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
     await user.click(
       screen.getByRole('button', {
@@ -257,6 +270,26 @@ describe('start tree and add a relative', () => {
     expect(screen.queryByText('Jun 23, 2001')).toBeNull()
     expect(document.querySelector('.marriage-date-label')).toBeNull()
   })
+
+  it.each([360, 500, 900, 1024])(
+    'marks person details for the responsive full-screen layout at %ipx',
+    async (width) => {
+      const user = userEvent.setup()
+      setViewportWidth(width)
+      render(<App />)
+      await startTree(user, 'Anna')
+      await user.click(screen.getByRole('button', { name: 'Anna' }))
+      await user.click(screen.getByRole('button', { name: 'Add child' }))
+      expect(screen.getByRole('complementary', { name: 'Anna' })).not.toHaveClass(
+        'detail-panel--person-details',
+      )
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      await user.click(getPersonActionButton('Anna', 'info'))
+      expect(screen.getByRole('complementary', { name: 'Anna' })).toHaveClass(
+        'detail-panel--person-details',
+      )
+    },
+  )
 
   it('saves suggested gender and a birth year, then exports both optional fields', async () => {
     const user = userEvent.setup()

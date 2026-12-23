@@ -68,7 +68,6 @@ interface TreeViewProps {
     answers: ConnectionAnswers,
     centers: Record<string, number>,
     side?: 'left' | 'right',
-    dateOfMarriage?: string,
   ) => void
   onAddSpacer: (
     selectedId: string,
@@ -686,10 +685,12 @@ export default function TreeView({
       if (editingMarriage) {
         setEditingMarriage(null)
         setWeddingDateError(null)
+        setWeddingDateChooser(true)
         return
       }
       if (weddingDateChooser) {
         setWeddingDateChooser(false)
+        setEditing(true)
         return
       }
       if (relativeForm) {
@@ -797,7 +798,6 @@ export default function TreeView({
       return
     }
     if (!validatePersonDates()) return
-    if (relativeForm === 'partner' && !validateWeddingDate()) return
     try {
       onAddRelative(
         selectedId,
@@ -815,9 +815,6 @@ export default function TreeView({
           ]),
         ),
         relativeSide,
-        relativeForm === 'partner'
-          ? buildPartialDate(weddingDateFields)
-          : undefined,
       )
       pendingRecenteringRef.current = { kind: 'add-relative' }
     } catch (error) {
@@ -837,8 +834,6 @@ export default function TreeView({
     setConnectionError(false)
     setConnectionAnswers({ checked: {}, choice: null })
     setRelativeForm(null)
-    setWeddingDateFields(emptyPartialDateParts())
-    setWeddingDateError(null)
   }
 
   function openRelativeForm(kind: RelativeKind, side?: 'left' | 'right') {
@@ -857,8 +852,6 @@ export default function TreeView({
     setManualGender(undefined)
     setDateFields(emptyPersonDateFields())
     setDateError(null)
-    setWeddingDateFields(emptyPartialDateParts())
-    setWeddingDateError(null)
     setWeddingDateChooser(false)
     setEditingMarriage(null)
     setEditing(false)
@@ -970,11 +963,7 @@ export default function TreeView({
     )
     setEditingMarriage(null)
     setWeddingDateError(null)
-    if (selectedId) {
-      window.requestAnimationFrame(() =>
-        focusPersonControl(selectedId, 'identity'),
-      )
-    }
+    setWeddingDateChooser(true)
   }
 
   const pointerPosition = (event: ReactPointerEvent<HTMLDivElement>) => ({
@@ -1505,9 +1494,7 @@ export default function TreeView({
               cardWidth={cardWidth * viewport.scale}
               cardHeight={LAYOUT_SPACING.cardHeight * viewport.scale}
               selectedHasTwoParents={selectedHasTwoParents}
-              hasPartners={selectedPartnerIds.length > 0}
               onAddRelative={openRelativeForm}
-              onWeddingDate={() => setWeddingDateChooser(true)}
             />
             <span className="visually-hidden" aria-live="polite">
               {moveAnnouncement}
@@ -1519,7 +1506,10 @@ export default function TreeView({
         )}
       {selectedPerson &&
         (relativeForm || editing || weddingDateChooser || editingMarriage) && (
-          <aside className="panel detail-panel" aria-label={selectedName}>
+          <aside
+            className={`panel detail-panel${relativeForm ? '' : ' detail-panel--person-details'}`}
+            aria-label={selectedName}
+          >
             <button
               type="button"
               className="icon-pill detail-panel__close"
@@ -1538,16 +1528,6 @@ export default function TreeView({
                 genderMode={genderMode}
                 dateFields={dateFields}
                 dateError={dateError}
-                weddingDateFields={weddingDateFields}
-                weddingDateError={weddingDateError}
-                onWeddingDateField={(field, value) => {
-                  setWeddingDateFields((current) => ({
-                    ...current,
-                    [field]: value,
-                  }))
-                  setWeddingDateError(null)
-                }}
-                onWeddingDateBlur={validateWeddingDateField}
                 onGender={(gender) => {
                   setGenderMode('manual')
                   setManualGender(gender)
@@ -1598,8 +1578,6 @@ export default function TreeView({
                   setFormErrorField(null)
                   setConnectionAnswers({ checked: {}, choice: null })
                   setConnectionError(false)
-                  setWeddingDateFields(emptyPartialDateParts())
-                  setWeddingDateError(null)
                 }}
               />
             ) : editing && selectedPerson ? (
@@ -1734,6 +1712,18 @@ export default function TreeView({
                     )
                   })}
                 </div>
+                <div className="form-actions">
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    onClick={() => {
+                      setWeddingDateChooser(false)
+                      setEditing(true)
+                    }}
+                  >
+                    {t('cancel')}
+                  </button>
+                </div>
               </section>
             ) : editingMarriage ? (
               <WeddingDateForm
@@ -1755,11 +1745,7 @@ export default function TreeView({
                 onCancel={() => {
                   setEditingMarriage(null)
                   setWeddingDateError(null)
-                  if (selectedId) {
-                    window.requestAnimationFrame(() =>
-                      focusPersonControl(selectedId, 'identity'),
-                    )
-                  }
+                  setWeddingDateChooser(true)
                 }}
               />
             ) : null}
@@ -2278,8 +2264,6 @@ function RelativeForm({
   genderMode,
   dateFields,
   dateError,
-  weddingDateFields,
-  weddingDateError,
   error,
   errorField,
   tree,
@@ -2294,8 +2278,6 @@ function RelativeForm({
   onGender,
   onDateField,
   onDateBlur,
-  onWeddingDateField,
-  onWeddingDateBlur,
   onSubmit,
   onCancel,
 }: {
@@ -2307,8 +2289,6 @@ function RelativeForm({
   genderMode: 'automatic' | 'manual'
   dateFields: PersonDateFields
   dateError: DateError | null
-  weddingDateFields: PartialDateParts
-  weddingDateError: DateValidationError | null
   error: string
   errorField: 'firstName' | 'lastName' | null
   tree: FamilyTree
@@ -2323,8 +2303,6 @@ function RelativeForm({
   onGender: (gender: Gender) => void
   onDateField: PersonFieldsProps['onDateField']
   onDateBlur: PersonFieldsProps['onDateBlur']
-  onWeddingDateField: (field: keyof PartialDateParts, value: string) => void
-  onWeddingDateBlur: () => void
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onCancel: () => void
 }) {
@@ -2357,14 +2335,6 @@ function RelativeForm({
           onDateField={onDateField}
           onDateBlur={onDateBlur}
         />
-        {relation === 'partner' && (
-          <WeddingDateFieldset
-            dateFields={weddingDateFields}
-            dateError={weddingDateError}
-            onDateField={onWeddingDateField}
-            onDateBlur={onWeddingDateBlur}
-          />
-        )}
         <ConnectionQuestions
           groups={questions}
           tree={tree}

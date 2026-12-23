@@ -104,7 +104,7 @@ The core component of the app.
 
 - Background `--cream`, border `1px solid --border`, radius 16px
 - Padding 24px (16px on mobile)
-- No shadow. On mobile it appears as a bottom sheet with 16px top radius, on desktop as a right side panel (width 360px).
+- No shadow. Person details fill the screen on phones; other mobile panels appear as bottom sheets with 16px top radius. On desktop, use a right side panel (width 360px).
 
 ### Inputs
 
@@ -151,13 +151,14 @@ Keep to two main modes plus a tablet step.
 
 | Width | Behavior |
 |-------|----------|
-| < 640px (mobile) | Full-screen canvas. Detail view is a bottom sheet. Floating add pill. Narrower person cards. Heading sizes at mobile scale. |
+| < 640px (mobile) | Full-screen canvas and person details. Other panels are bottom sheets. Floating add pill. Narrower person cards. Heading sizes at mobile scale. |
 | 640–1024px (tablet) | Same as mobile, but detail view can be a side panel. Slightly larger cards. |
 | > 1024px (desktop) | Canvas plus right side panel (360px). Top bar with visible buttons. Hover states active. |
 
 Rules:
 - All tap targets at least 44x44px.
 - Use `100dvh` for full-height layouts so mobile browser bars do not break the canvas.
+- Keep person details full screen on short, touch-only landscape phone viewports too.
 - Respect safe-area insets on notched phones (`env(safe-area-inset-*)`).
 - Hover styles only on devices that support hover (`@media (hover: hover)`).
 - The tree must remain usable with one hand: primary actions sit in the lower half of the screen on mobile.
