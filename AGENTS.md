@@ -184,6 +184,7 @@ Out of scope for v1 (do not build unless asked): accounts, cloud sync, collabora
 - Use `100dvh` for full-height layouts and respect safe-area insets.
 - Hover-only effects must be wrapped in `@media (hover: hover)`.
 - Keyboard accessible: focusable person cards, visible focus ring (from `DESIGN.md`), Escape closes panels.
+- On mobile, never automatically focus or select an input when opening a popup, dialog, or window; focus the dialog or another non-input control instead so the on-screen keyboard stays closed.
 - Basic accessibility: semantic HTML, labels on inputs, `aria-label` on icon-only buttons, sufficient contrast (the design palette already complies; do not lower it).
 - Copy is warm, short, and plain. Avoid jargon.
 - Empty state: friendly message with two actions ("Import a file" and "Start a new tree").

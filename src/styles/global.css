@@ -1519,13 +1519,6 @@ h1 {
   padding: 24px;
 }
 
-.drive-link-dialog {
-  align-self: end;
-  max-height: 100dvh;
-  padding: 24px 16px max(24px, env(safe-area-inset-bottom));
-  border-radius: 16px 16px 0 0;
-}
-
 .name-export-dialog {
   width: min(100%, 480px);
   padding: 24px;
@@ -2077,6 +2070,10 @@ h1 {
 }
 
 @media (max-width: 639px) {
+  .drive-link-dialog {
+    padding: 24px 16px;
+  }
+
   .export-toast {
     right: 16px;
     left: 16px;

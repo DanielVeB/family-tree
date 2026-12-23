@@ -105,6 +105,7 @@ The core component of the app.
 - Background `--cream`, border `1px solid --border`, radius 16px
 - Padding 24px (16px on mobile)
 - No shadow. Person details fill the screen on phones; other mobile panels appear as bottom sheets with 16px top radius. On desktop, use a right side panel (width 360px).
+- The Google Drive link dialog is vertically centered on mobile and desktop, with scrolling if its content exceeds the viewport.
 - In person details, separate relationship groups with subtle dividers, show relatives in neutral bordered labels, and use 44px add controls. Reveal the optional death date using an add button beside the birth date.
 - Use the editable name fields as the person-details heading, show gender choices with labeled icons, and use the timeline's death symbol on the death-date add button.
 - Show a compact calendar action beside each partner's name for adding or editing their wedding date, with a 44px touch target.

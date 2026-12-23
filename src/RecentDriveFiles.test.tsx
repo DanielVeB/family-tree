@@ -34,6 +34,7 @@ describe('recent Drive file selection', () => {
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   function mockDrive() {
@@ -52,6 +53,33 @@ describe('recent Drive file selection', () => {
         tree: JSON.parse(validTreeFile),
       })
   }
+
+  it('focuses the dialog instead of its input on mobile', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 360,
+    })
+    render(
+      <DriveLinkDialog busy={false} onOpen={() => {}} onCancel={() => {}} />,
+    )
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    expect(screen.getByLabelText('Google Drive file link')).not.toHaveFocus()
+  })
+
+  it('avoids focusing the input on a wide touch device', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    render(
+      <DriveLinkDialog busy={false} onOpen={() => {}} onCancel={() => {}} />,
+    )
+    expect(screen.getByRole('dialog')).toHaveFocus()
+  })
+
+  it('focuses the link input on desktop', () => {
+    render(
+      <DriveLinkDialog busy={false} onOpen={() => {}} onCancel={() => {}} />,
+    )
+    expect(screen.getByLabelText('Google Drive file link')).toHaveFocus()
+  })
 
   it('saves a successfully opened link and reopens it after remount', async () => {
     const user = userEvent.setup()

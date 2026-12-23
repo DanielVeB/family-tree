@@ -15,11 +15,17 @@ export default function DriveLinkDialog({
 }: DriveLinkDialogProps) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLElement>(null)
   const [link, setLink] = useState('')
   const [recent] = useState(loadRecentDriveFiles)
 
   useEffect(() => {
-    inputRef.current?.focus()
+    const isTouchDevice = window.matchMedia?.('(pointer: coarse)').matches
+    if (window.innerWidth < 1024 || isTouchDevice) {
+      dialogRef.current?.focus()
+    } else {
+      inputRef.current?.focus()
+    }
     const cancelOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
@@ -43,8 +49,10 @@ export default function DriveLinkDialog({
       }}
     >
       <section
+        ref={dialogRef}
         className="panel drive-link-dialog"
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="drive-link-title"
       >
