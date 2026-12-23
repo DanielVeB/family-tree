@@ -540,8 +540,7 @@ h1 {
   pointer-events: auto;
 }
 
-.focused-view__navigation,
-.focused-view__identity {
+.focused-view__navigation {
   position: sticky;
   left: max(16px, env(safe-area-inset-left));
   width: max-content;
@@ -557,6 +556,20 @@ h1 {
   margin-bottom: 24px;
 }
 
+.focused-view__navigation .focused-view__nav-button {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.focused-view__nav-button svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
 .focused-view__directory {
   width: min(608px, calc(100vw - 32px));
 }
@@ -568,25 +581,6 @@ h1 {
   margin: 0 0 12px;
   font-weight: 600;
   line-height: 1.1;
-}
-
-.focused-view h1 {
-  font-size: 28px;
-  letter-spacing: -0.9px;
-}
-
-.focused-view__identity-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.focused-view__identity-heading h1 {
-  margin-bottom: 0;
-}
-
-.focused-view__info {
-  flex-shrink: 0;
 }
 
 .focused-view h2 {
@@ -635,6 +629,11 @@ h1 {
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 14px;
+}
+
+.person-card__controls .focused-tree__info {
+  border-radius: 0 0 11px 11px;
+  cursor: pointer;
 }
 
 .focused-view__people {
