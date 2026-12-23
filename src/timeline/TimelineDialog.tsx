@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { DEATH_SYMBOL } from '../components/dateSymbols'
 import { formatPartialDate } from '../model/dates'
 import type { FamilyTree } from '../model/tree'
 import { getTimelineEvents, type TimelineEvent } from './timeline'
@@ -31,7 +32,7 @@ function getEventDescription(event: TimelineEvent, t: TFunction): string {
 
 function getEventIcon(type: TimelineEvent['type']): string {
   if (type === 'birth') return '✶'
-  if (type === 'death') return '✝'
+  if (type === 'death') return DEATH_SYMBOL
   return '♡'
 }
 

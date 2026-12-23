@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ZodError } from 'zod'
@@ -158,7 +159,7 @@ describe('start tree and add a relative', () => {
     const janCard = addedPerson.closest('.person-card')
     expect(janCard).toHaveAttribute('aria-label', 'Jan Przykładowy')
     expect(
-      janCard?.querySelector('.person-card__control--edit'),
+      janCard?.querySelector('.person-card__control--info'),
     ).toBeInTheDocument()
     expect(screen.getAllByText('Anna Testowa').length).toBeGreaterThan(0)
     await waitFor(() => {
@@ -227,10 +228,9 @@ describe('start tree and add a relative', () => {
     await user.click(screen.getByRole('button', { name: 'Anna' }))
     expect(screen.queryByRole('button', { name: 'Wedding dates' })).toBeNull()
     await user.click(getPersonActionButton('Anna', 'info'))
-    await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
+    await user.click(screen.getByRole('button', { name: 'Wedding date with Jan: Not set' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByLabelText('First name')).toHaveValue('Anna')
-    await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
     await user.click(
       screen.getByRole('button', { name: 'Wedding date with Jan: Not set' }),
     )
@@ -238,7 +238,7 @@ describe('start tree and add a relative', () => {
     await user.type(document.getElementById('wedding-date-month')!, '6')
     await user.type(document.getElementById('wedding-date-year')!, '2001')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Jun 23, 2001')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Wedding date with Jan: Jun 23, 2001' })).toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
@@ -250,14 +250,13 @@ describe('start tree and add a relative', () => {
     await user.clear(document.getElementById('wedding-date-year')!)
     await user.type(document.getElementById('wedding-date-year')!, '2002')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('2002')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Wedding date with Jan: 2002' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByText('Jun 23, 2001')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Jan' }))
     expect(screen.queryByRole('button', { name: 'Wedding dates' })).toBeNull()
     await user.click(getPersonActionButton('Jan', 'info'))
-    await user.click(screen.getByRole('button', { name: 'Wedding dates' }))
     await user.click(
       screen.getByRole('button', {
         name: 'Wedding date with Anna: Jun 23, 2001',
@@ -312,9 +311,12 @@ describe('start tree and add a relative', () => {
     await user.type(screen.getByLabelText('First name'), 'Kuba')
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked()
     expect(
-      screen.getByText('Chosen from the first name. You can change it.'),
-    ).toBeInTheDocument()
-    await user.type(document.getElementById('person-date-birth-year')!, '1948')
+      screen.queryByText('Chosen from the first name. You can change it.'),
+    ).not.toBeInTheDocument()
+    await user.type(
+      within(screen.getByRole('group', { name: 'Date of birth' })).getByLabelText('Year'),
+      '1948',
+    )
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('b. 1948')).toBeInTheDocument()
 
@@ -351,8 +353,8 @@ describe('start tree and add a relative', () => {
     await user.type(firstName, 'Karmen')
     expect(screen.getByRole('radio', { name: 'Female' })).toBeChecked()
     expect(
-      screen.getByText('Chosen from the first name. You can change it.'),
-    ).toBeInTheDocument()
+      screen.queryByText('Chosen from the first name. You can change it.'),
+    ).not.toBeInTheDocument()
     await user.clear(firstName)
     await user.type(firstName, 'Jan')
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked()
@@ -387,8 +389,8 @@ describe('start tree and add a relative', () => {
     await user.click(getPersonActionButton('Marek', 'info'))
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked()
     expect(
-      screen.getByText('Chosen from the first name. You can change it.'),
-    ).toBeInTheDocument()
+      screen.queryByText('Chosen from the first name. You can change it.'),
+    ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByText('Loaded from file')).toBeInTheDocument()
 
@@ -397,8 +399,8 @@ describe('start tree and add a relative', () => {
     await user.click(getPersonActionButton('Marek', 'info'))
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked()
     expect(
-      screen.getByText('Chosen from the first name. You can change it.'),
-    ).toBeInTheDocument()
+      screen.queryByText('Chosen from the first name. You can change it.'),
+    ).not.toBeInTheDocument()
   })
 
   it('imports and re-exports an older file without adding person fields', async () => {
@@ -474,8 +476,11 @@ describe('start tree and add a relative', () => {
     await user.clear(screen.getByLabelText('First name'))
     await user.type(screen.getByLabelText('First name'), 'Kuba')
     expect(screen.getByRole('radio', { name: 'Female' })).toBeChecked()
-    await user.clear(document.getElementById('person-date-birth-year')!)
-    await user.type(document.getElementById('person-date-birth-year')!, '1949')
+    const birthYear = within(
+      screen.getByRole('group', { name: 'Date of birth' }),
+    ).getByLabelText('Year')
+    await user.clear(birthYear)
+    await user.type(birthYear, '1949')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
       await screen.findByRole('button', { name: 'Kuba' }),
@@ -487,9 +492,9 @@ describe('start tree and add a relative', () => {
 
     await user.click(getPersonActionButton('Jan', 'info'))
     expect(screen.getByLabelText('First name')).toHaveValue('Jan')
-    expect(document.getElementById('person-date-birth-year')).toHaveValue(
-      '1948',
-    )
+    expect(
+      within(screen.getByRole('group', { name: 'Date of birth' })).getByLabelText('Year'),
+    ).toHaveValue('1948')
     expect(screen.getByRole('radio', { name: 'Female' })).toBeChecked()
   })
 
@@ -502,13 +507,14 @@ describe('start tree and add a relative', () => {
     await user.click(await screen.findByRole('button', { name: 'Anchor' }))
     await user.click(screen.getByRole('button', { name: 'Add child' }))
     await user.type(screen.getByLabelText('First name'), 'Kuba')
-    await user.type(document.getElementById('person-date-birth-day')!, '31')
-    await user.type(document.getElementById('person-date-birth-month')!, '02')
-    await user.type(document.getElementById('person-date-birth-year')!, '2020')
+    const birth = within(screen.getByRole('group', { name: 'Date of birth' }))
+    await user.type(birth.getByLabelText('Day'), '31')
+    await user.type(birth.getByLabelText('Month'), '02')
+    await user.type(birth.getByLabelText('Year'), '2020')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(screen.getByText('Enter a valid date.')).toBeInTheDocument()
-    expect(document.getElementById('person-date-birth-day')).toHaveAttribute(
+    expect(birth.getByLabelText('Day')).toHaveAttribute(
       'aria-describedby',
       'person-date-birth-error',
     )
@@ -1217,7 +1223,7 @@ describe('edit and delete people', () => {
     )
     expect(dialog).not.toHaveTextContent('split into')
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus(),
+      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus(),
     )
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
@@ -1264,7 +1270,7 @@ describe('edit and delete people', () => {
     expect(onlyPersonDialog).toHaveTextContent(
       'This is the only person in the tree. The tree will be empty afterwards.',
     )
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(within(onlyPersonDialog).getByRole('button', { name: 'Cancel' }))
     await openDeleteDialogFromInfo(user, 'Jan')
     await user.click(getDeleteConfirmButton())
     expect(
@@ -1691,23 +1697,4 @@ function getDeleteConfirmButton() {
   )
   if (!button) throw new Error('Missing delete confirmation button')
   return button
-}
-
-function within(element: HTMLElement) {
-  return {
-    getByLabelText: (name: string) => {
-      const input = element.querySelector<HTMLInputElement>(
-        `input[autocomplete="${name === 'First name' ? 'given-name' : 'family-name'}"]`,
-      )
-      if (!input) throw new Error(`Missing input: ${name}`)
-      return input
-    },
-    getByRole: (role: 'button', options: { name: string }) => {
-      const button = Array.from(element.querySelectorAll('button')).find(
-        (candidate) => candidate.textContent?.trim() === options.name,
-      )
-      if (!button) throw new Error(`Missing ${role}: ${options.name}`)
-      return button
-    },
-  }
 }

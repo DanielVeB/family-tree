@@ -80,6 +80,7 @@
   "person.date.month": "Month",
   "person.date.year": "Year",
   "person.date.hint": "Optional. A year is enough.",
+  "person.date.chooseWedding": "Choose wedding date from calendar",
   "person.date.errorInvalid": "Enter a valid date.",
   "person.date.errorYear": "Enter the year.",
   "person.date.errorFuture": "The date can't be in the future.",

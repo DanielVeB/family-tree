@@ -82,6 +82,7 @@
   "person.date.month": "Miesiąc",
   "person.date.year": "Rok",
   "person.date.hint": "Opcjonalne. Wystarczy rok.",
+  "person.date.chooseWedding": "Wybierz datę ślubu z kalendarza",
   "person.date.errorInvalid": "Wpisz poprawną datę.",
   "person.date.errorYear": "Wpisz rok.",
   "person.date.errorFuture": "Data nie może być w przyszłości.",

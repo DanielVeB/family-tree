@@ -471,19 +471,6 @@ h1 {
   stroke-width: 6px;
 }
 
-.wedding-date-chooser__partners {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.wedding-date-chooser__partners .button {
-  width: 100%;
-  justify-content: flex-start;
-  text-align: left;
-  white-space: normal;
-}
-
 .tree-lines .tree-line-group--selected path {
   stroke: var(--oak);
   stroke-width: 2px;
@@ -1006,30 +993,93 @@ h1 {
 }
 
 .relations__group {
-  margin: 0 0 12px;
+  padding: 8px 0 12px;
+  border-top: 1px solid var(--border);
+}
+
+.relations__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .relations__group h3 {
-  margin: 0 0 4px;
+  margin: 0;
+  color: var(--oak);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.relations__add {
+  font-size: 22px;
+}
+
+.relations__add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.relations__empty {
+  margin: 0;
   color: var(--muted);
   font-size: 14px;
-  font-weight: 400;
 }
 
 .relations ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.detail-panel__section-action {
-  margin-top: 8px;
-  min-height: 36px;
-  padding: 6px 10px;
+.relations li {
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--tint-faint);
   font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.relations li.relations__partner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 12px;
+}
+
+.relations__person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.relations__wedding-date {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.relations__wedding-action {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--oak);
+  cursor: pointer;
+}
+
+.relations__wedding-action svg {
+  width: 18px;
+  height: 18px;
 }
 
 .relative-actions {
@@ -1201,6 +1251,34 @@ h1 {
   line-height: 1.4;
 }
 
+.person-date__birth {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.person-date__birth .person-date {
+  flex: 1 1 0;
+}
+
+.person-date__add-death {
+  flex: 0 0 44px;
+  margin-bottom: 16px;
+  font-size: 22px;
+}
+
+.person-details-form > .field {
+  max-width: calc(100% - 52px);
+  margin-bottom: 12px;
+}
+
+.person-details-form > .field input {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.9px;
+}
+
 .person-gender__options {
   display: flex;
   gap: 8px;
@@ -1219,6 +1297,11 @@ h1 {
   cursor: pointer;
 }
 
+.person-gender__option:has(input:checked) {
+  border-color: var(--border-strong);
+  background: var(--tint-faint);
+}
+
 .person-gender__option input {
   width: 18px;
   height: 18px;
@@ -1232,9 +1315,55 @@ h1 {
   outline-offset: 2px;
 }
 
+.person-gender__symbol {
+  font-size: 22px;
+  line-height: 1;
+}
+
 .person-date__inputs {
   display: flex;
+  align-items: end;
   gap: 8px;
+}
+
+.person-date__calendar {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--oak);
+  cursor: pointer;
+}
+
+.person-date__calendar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.person-date__calendar input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.person-date__calendar input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.person-date__calendar:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .person-date__field {
@@ -1282,12 +1411,6 @@ h1 {
 
 .person-date .field__error {
   margin: 4px 0 0;
-}
-
-.person-date__reveal-death {
-  min-height: 36px;
-  padding: 4px 10px;
-  font-size: 13px;
 }
 
 .field__error {
