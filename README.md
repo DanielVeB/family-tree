@@ -18,7 +18,8 @@ starts at layer 0 with consecutive levels, and every row has consecutive
 orders. Files without these values are not accepted. The app repairs gaps and
 duplicate positions when loading a valid file.
 
-Use **People** to explore one person and their close relatives at a time, or
+Use **People** to explore a small tree showing one person, their parents,
+siblings, partners, and children. Select a person to see their tree, or
 open **All people** to browse the whole family by part and generation. Use
 **Tree** to return to the pannable family diagram and its layout controls.
 Phones start in People view and larger screens start in Tree view; your manual

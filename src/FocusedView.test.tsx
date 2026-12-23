@@ -143,7 +143,7 @@ describe('person-centered view', () => {
     ).toBeInTheDocument()
   })
 
-  it('navigates a large imported tree and disconnected people without computing canvas layout', async () => {
+  it('navigates a large imported tree and disconnected people without laying out the entire tree', async () => {
     const user = userEvent.setup()
     const computeLayout = vi.spyOn(layout, 'computeLayout')
     const nodes = Array.from({ length: 52 }, (_, index) => ({
@@ -188,10 +188,13 @@ describe('person-centered view', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Fake51' })).toHaveFocus(),
     )
-    expect(computeLayout).not.toHaveBeenCalled()
+    expect(computeLayout).toHaveBeenCalled()
+    expect(
+      computeLayout.mock.calls.every(([tree]) => tree.nodes.length < 52),
+    ).toBe(true)
   })
 
-  it('browses 500 people without laying out the canvas', async () => {
+  it('browses 500 people while laying out only their close relatives', async () => {
     const user = userEvent.setup()
     const computeLayout = vi.spyOn(layout, 'computeLayout')
     const nodes = Array.from({ length: 500 }, (_, index) => ({
@@ -217,6 +220,74 @@ describe('person-centered view', () => {
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Fake1' }))
     expect(screen.getByRole('heading', { name: 'Fake1' })).toBeInTheDocument()
-    expect(computeLayout).not.toHaveBeenCalled()
+    expect(computeLayout).toHaveBeenCalled()
+    expect(
+      computeLayout.mock.calls.every(([tree]) => tree.nodes.length <= 3),
+    ).toBe(true)
+  })
+
+  it('shows a mini tree and refreshes relatives when a node is selected', async () => {
+    const user = userEvent.setup()
+    const nodes = [
+      ['focus', 'Anna', 1, 0],
+      ['parent', 'Pat', 0, 0],
+      ['sibling', 'Mia', 1, 1],
+      ['partner', 'Alex', 1, 2],
+      ['sibling-partner', 'Sam', 1, 3],
+      ['child', 'Jan', 2, 0],
+      ['sibling-child', 'Ola', 2, 1],
+      ['isolated', 'Kim', 0, 0],
+    ].map(([id, firstName, layer, order]) => ({
+      id,
+      data: { firstName },
+      metaData: { layer, order },
+    }))
+    const edges = [
+      { from: 'parent', to: 'focus', type: 'child' },
+      { from: 'parent', to: 'sibling', type: 'child' },
+      { from: 'focus', to: 'partner', type: 'marriage' },
+      { from: 'focus', to: 'child', type: 'child' },
+      { from: 'partner', to: 'child', type: 'child' },
+      { from: 'sibling', to: 'sibling-partner', type: 'marriage' },
+      { from: 'sibling', to: 'sibling-child', type: 'child' },
+    ]
+    const text = JSON.stringify({ version: 1, nodes, edges })
+    const file = new File([text], 'fake.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: async () => text })
+    render(<App />)
+    await user.upload(
+      screen.getByLabelText('Import a tree from a file', { selector: 'input' }),
+      file,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Anna' }),
+    ).toBeInTheDocument()
+    const miniTree = screen.getByRole('region', { name: 'Family tree canvas' })
+    for (const name of ['Anna', 'Pat', 'Mia', 'Alex', 'Jan']) {
+      expect(within(miniTree).getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(miniTree.querySelectorAll('svg path').length).toBeGreaterThan(0)
+    for (const name of ['Sam', 'Ola', 'Kim']) {
+      expect(
+        within(miniTree).queryByRole('button', { name }),
+      ).not.toBeInTheDocument()
+    }
+    await user.click(within(miniTree).getByRole('button', { name: 'Mia' }))
+    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+    for (const name of ['Mia', 'Pat', 'Anna', 'Sam', 'Ola']) {
+      expect(within(miniTree).getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(
+      within(miniTree).queryByRole('button', { name: 'Alex' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(miniTree).queryByRole('button', { name: 'Jan' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'All people' }))
+    for (const name of ['Alex', 'Jan', 'Sam', 'Ola', 'Kim']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    await user.click(screen.getByRole('button', { name: 'Kim' }))
+    expect(screen.getByRole('heading', { name: 'Kim' })).toBeInTheDocument()
   })
 })

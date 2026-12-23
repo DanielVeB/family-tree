@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatDateYears, formatPartialDate } from '../model/dates'
-import {
-  getFocusedRelationships,
-  getPeopleDirectory,
-} from '../model/focusedView'
+import { formatDateYears } from '../model/dates'
+import { getPeopleDirectory } from '../model/focusedView'
+import { type LayoutOrientation } from '../layout/computeLayout'
+import FocusedTree from './FocusedTree'
 import {
   getDisplayName,
   getParentCount,
@@ -16,6 +15,7 @@ import {
 interface FocusedFamilyViewProps {
   tree: FamilyTree
   focusedId: string | null
+  orientation: LayoutOrientation
   inactive: boolean
   onSelect: (id: string) => void
   onEdit: (person: PersonNode) => void
@@ -26,13 +26,14 @@ interface FocusedFamilyViewProps {
 export default function FocusedFamilyView({
   tree,
   focusedId,
+  orientation,
   inactive,
   onSelect,
   onEdit,
   onAddRelative,
   onShowCanvas,
 }: FocusedFamilyViewProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [directoryOpen, setDirectoryOpen] = useState(false)
   const [history, setHistory] = useState<string[]>([])
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -40,10 +41,6 @@ export default function FocusedFamilyView({
   const directoryHeadingRef = useRef<HTMLHeadingElement>(null)
   const viewRef = useRef<HTMLDivElement>(null)
   const directory = useMemo(() => getPeopleDirectory(tree), [tree])
-  const relationships = useMemo(
-    () => (focusedId ? getFocusedRelationships(tree, focusedId) : null),
-    [tree, focusedId],
-  )
   const person = tree.nodes.find(({ id }) => id === focusedId)
   const validHistory = history.filter((id) =>
     tree.nodes.some((node) => node.id === id),
@@ -81,7 +78,7 @@ export default function FocusedFamilyView({
       (from, to) => t('person.dates.range', { from, to }),
     )
 
-  function personButton(node: PersonNode, weddingDate?: string) {
+  function personButton(node: PersonNode) {
     const dates = years(node)
     return (
       <button
@@ -91,44 +88,9 @@ export default function FocusedFamilyView({
       >
         <span>{getDisplayName(node)}</span>
         {dates && <span className="focused-person-link__caption">{dates}</span>}
-        {weddingDate && (
-          <span className="focused-person-link__caption">
-            {t('focused.weddingDate', {
-              date: formatPartialDate(
-                weddingDate,
-                i18n.resolvedLanguage ?? 'en',
-              ),
-            })}
-          </span>
-        )}
       </button>
     )
   }
-
-  const sections = relationships
-    ? [
-        {
-          kind: 'parent' as const,
-          title: t('parents'),
-          people: relationships.parents,
-        },
-        {
-          kind: 'partner' as const,
-          title: t('partners'),
-          people: relationships.partners,
-        },
-        {
-          kind: 'child' as const,
-          title: t('children'),
-          people: relationships.children,
-        },
-        {
-          kind: 'sibling' as const,
-          title: t('siblings'),
-          people: relationships.siblings,
-        },
-      ]
-    : []
 
   return (
     <div
@@ -196,7 +158,7 @@ export default function FocusedFamilyView({
               </section>
             ))}
           </section>
-        ) : person && relationships ? (
+        ) : person ? (
           <>
             <section
               className="focused-view__identity"
@@ -215,66 +177,40 @@ export default function FocusedFamilyView({
                 {t('focused.details')}
               </button>
             </section>
-            {sections.map((section) => (
-              <section className="focused-view__section" key={section.kind}>
-                <div className="focused-view__section-heading">
-                  <h2>{section.title}</h2>
-                  <button
-                    className="icon-pill"
-                    type="button"
-                    aria-label={t(
-                      `nodeActions.add${section.kind[0]!.toUpperCase()}${section.kind.slice(1)}`,
-                    )}
-                    disabled={
-                      section.kind === 'parent' &&
-                      getParentCount(tree, person.id) >= 2
-                    }
-                    onClick={() => onAddRelative(section.kind)}
-                  >
-                    <span aria-hidden="true">+</span>
-                  </button>
-                </div>
-                {section.people.length ? (
-                  <ul className="focused-view__people">
-                    {section.people.map((node) => {
-                      const edge =
-                        section.kind === 'partner'
-                          ? tree.edges.find(
-                              (candidate) =>
-                                candidate.type === 'marriage' &&
-                                ((candidate.from === person.id &&
-                                  candidate.to === node.id) ||
-                                  (candidate.to === person.id &&
-                                    candidate.from === node.id)),
-                            )
-                          : undefined
-                      return (
-                        <li key={node.id}>
-                          {personButton(
-                            node,
-                            edge?.type === 'marriage'
-                              ? edge.dateOfMarriage
-                              : undefined,
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : (
-                  <p>{t('relation.none')}</p>
-                )}
-              </section>
-            ))}
-            {relationships.coParents.length > 0 && (
-              <section className="focused-view__section">
-                <h2>{t('focused.coParents')}</h2>
-                <ul className="focused-view__people">
-                  {relationships.coParents.map((node) => (
-                    <li key={node.id}>{personButton(node)}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            <FocusedTree
+              tree={tree}
+              focusedId={person.id}
+              orientation={orientation}
+              onSelect={navigate}
+            />
+            <div
+              className="focused-view__actions"
+              role="group"
+              aria-label={t('nodeActions.groupLabel', {
+                name: getDisplayName(person),
+              })}
+            >
+              {(
+                [
+                  ['parent', 'nodeActions.addParent'],
+                  ['partner', 'nodeActions.addPartner'],
+                  ['child', 'nodeActions.addChild'],
+                  ['sibling', 'nodeActions.addSibling'],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  className="button button--ghost"
+                  key={kind}
+                  type="button"
+                  disabled={
+                    kind === 'parent' && getParentCount(tree, person.id) >= 2
+                  }
+                  onClick={() => onAddRelative(kind)}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           </>
         ) : (
           <section>

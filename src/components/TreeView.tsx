@@ -1343,6 +1343,7 @@ export default function TreeView({
         <FocusedFamilyView
           tree={tree}
           focusedId={focusedPersonId}
+          orientation={orientation}
           inactive={Boolean(relativeForm || editing || editingMarriage || deletePreview)}
           onSelect={onSelect}
           onEdit={openPersonDetails}

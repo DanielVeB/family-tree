@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { getFocusedRelationships, getPeopleDirectory } from './focusedView'
+import {
+  getFocusedRelationships,
+  getFocusedTree,
+  getPeopleDirectory,
+} from './focusedView'
 import type { FamilyTree, PersonNode, TreeEdge } from './tree'
 
 function person(
@@ -24,6 +28,58 @@ function ids(people: PersonNode[]): string[] {
 }
 
 describe('focused family projection', () => {
+  it('keeps only the focused person and their parents, siblings, partners, and children', () => {
+    const tree: FamilyTree = {
+      version: 1,
+      nodes: [
+        person('parent', 0, 0),
+        person('focus', 1, 0),
+        person('sibling', 1, 1),
+        person('partner', 1, 2),
+        person('siblings-partner', 1, 3),
+        person('child', 2, 0),
+        person('siblings-child', 2, 1),
+        person('coparent', 1, 4),
+        person('disconnected', 0, 0),
+      ],
+      edges: [
+        edge('parent', 'focus', 'child'),
+        edge('parent', 'sibling', 'child'),
+        edge('focus', 'partner', 'marriage'),
+        edge('sibling', 'siblings-partner', 'marriage'),
+        edge('sibling', 'siblings-child', 'child'),
+        edge('focus', 'child', 'child'),
+        edge('partner', 'child', 'child'),
+        edge('coparent', 'child', 'child'),
+      ],
+    }
+    const before = structuredClone(tree)
+    const result = getFocusedTree(tree, 'focus')
+    expect(ids(result.nodes)).toEqual([
+      'parent',
+      'focus',
+      'sibling',
+      'partner',
+      'child',
+    ])
+    expect(result.edges).toEqual([
+      tree.edges[0],
+      tree.edges[1],
+      tree.edges[2],
+      tree.edges[5],
+      tree.edges[6],
+    ])
+    expect(getFocusedTree(tree, 'sibling').nodes.map(({ id }) => id)).toEqual([
+      'parent',
+      'focus',
+      'sibling',
+      'siblings-partner',
+      'siblings-child',
+    ])
+    expect(getFocusedTree(tree, 'missing').nodes).toEqual([])
+    expect(tree).toEqual(before)
+  })
+
   it('groups relationships without inventing partnerships or duplicating people', () => {
     const nodes = [
       person('focus', 1, 3),

@@ -65,6 +65,28 @@ export function getFocusedRelationships(
   }
 }
 
+export function getFocusedTree(tree: FamilyTree, personId: string): FamilyTree {
+  const person = tree.nodes.find(({ id }) => id === personId)
+  if (!person || isSpacerNode(person)) {
+    return { ...tree, nodes: [], edges: [] }
+  }
+  const relationships = getFocusedRelationships(tree, personId)
+  const visible = new Set([
+    personId,
+    ...relationships.parents.map(({ id }) => id),
+    ...relationships.partners.map(({ id }) => id),
+    ...relationships.children.map(({ id }) => id),
+    ...relationships.siblings.map(({ id }) => id),
+  ])
+  return {
+    ...tree,
+    nodes: tree.nodes.filter(({ id }) => visible.has(id)),
+    edges: tree.edges.filter(
+      ({ from, to }) => visible.has(from) && visible.has(to),
+    ),
+  }
+}
+
 export function getPeopleDirectory(tree: FamilyTree): DirectoryPart[] {
   return getConnectedParts(tree)
     .map((ids) => {

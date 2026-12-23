@@ -166,8 +166,6 @@
   "focused.generation": "Generation {{level}}",
   "focused.back": "Back",
   "focused.details": "Person details",
-  "focused.coParents": "Other parents of their children",
-  "focused.weddingDate": "Married: {{date}}",
   "focused.noPeople": "This tree only has empty nodes.",
   "focused.showCanvas": "Show tree",
   "canvasControls": "Canvas controls",

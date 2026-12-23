@@ -517,8 +517,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.focused-view__navigation,
-.focused-view__section-heading {
+.focused-view__navigation {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -559,10 +558,34 @@ h1 {
   color: var(--muted);
 }
 
-.focused-view__section {
+.focused-tree {
+  height: min(60dvh, 640px);
+  min-height: 240px;
   margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--cream);
+}
+
+.focused-tree__surface {
+  position: relative;
+}
+
+.focused-tree__card .person-card__identity {
+  height: 100%;
+}
+
+.focused-tree__card .person-card__name {
+  overflow-wrap: anywhere;
+}
+
+.focused-view__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .focused-view__people {
