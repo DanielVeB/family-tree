@@ -19,7 +19,9 @@ orders. Files without these values are not accepted. The app repairs gaps and
 duplicate positions when loading a valid file.
 
 Use **People** to explore a small tree showing one person, their parents,
-siblings, partners, and children, arranged horizontally. Select a person to
+siblings, partners, and children. Use the orientation and zoom controls to
+adjust the mini tree, or pinch to zoom. Its orientation is remembered separately
+from the full tree. Select a person to
 see their tree, or use the info button beside their name to edit their details.
 The `+` number on a card counts all stored connections to that person; it can
 differ from the number of people shown because some siblings are inferred and

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateYears } from '../model/dates'
 import { getPeopleDirectory } from '../model/focusedView'
+import { type LayoutOrientation } from '../layout/computeLayout'
 import FocusedTree from './FocusedTree'
 import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
 
@@ -25,6 +26,13 @@ export default function FocusedFamilyView({
   const { t } = useTranslation()
   const [directoryOpen, setDirectoryOpen] = useState(false)
   const [history, setHistory] = useState<string[]>([])
+  const [scale, setScale] = useState(1)
+  const [orientation, setOrientation] = useState<LayoutOrientation>(() =>
+    window.localStorage.getItem('family-tree-focused-orientation') ===
+    'vertical'
+      ? 'vertical'
+      : 'horizontal',
+  )
   const headingRef = useRef<HTMLHeadingElement>(null)
   const directoryButtonRef = useRef<HTMLButtonElement>(null)
   const directoryHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -177,6 +185,16 @@ export default function FocusedFamilyView({
             <FocusedTree
               tree={tree}
               focusedId={person.id}
+              orientation={orientation}
+              onChangeOrientation={(next) => {
+                setOrientation(next)
+                window.localStorage.setItem(
+                  'family-tree-focused-orientation',
+                  next,
+                )
+              }}
+              scale={scale}
+              onScaleChange={setScale}
               scrollRef={viewRef}
               onSelect={navigate}
             />

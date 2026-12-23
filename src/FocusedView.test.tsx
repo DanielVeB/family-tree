@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -27,7 +28,7 @@ describe('person-centered view', () => {
     vi.restoreAllMocks()
   })
 
-  it('keeps unsaved person edits open when switching views', async () => {
+  it('does not show view switches in the person editor', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
@@ -40,15 +41,18 @@ describe('person-centered view', () => {
     await user.clear(firstName)
     await user.type(firstName, 'Anna Testowa')
     const panel = firstName.closest('aside')!
-    await user.click(within(panel).getByRole('button', { name: 'Tree' }))
-    expect(screen.getByLabelText('First name')).toHaveValue('Anna Testowa')
-    await user.click(within(panel).getByRole('button', { name: 'People' }))
+    expect(
+      within(panel).queryByRole('group', { name: 'Family view' }),
+    ).toBeNull()
     expect(screen.getByLabelText('First name')).toHaveValue('Anna Testowa')
     await user.click(within(panel).getByRole('button', { name: 'Save' }))
     expect(
       screen.getByRole('heading', { name: 'Anna Testowa' }),
     ).toBeInTheDocument()
-    expect(window.localStorage.getItem('family-tree-view-mode')).toBe('focused')
+    expect(screen.getByRole('button', { name: 'People' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('adds and edits a relative through the shared forms', async () => {
@@ -337,11 +341,7 @@ describe('person-centered view', () => {
       within(miniTree).getByRole('button', { name: 'Jan' }),
     ).toHaveAccessibleDescription('2 connections')
     expect(miniTree.querySelector('.person-card__control--info')).toBeNull()
-    expect(
-      computeLayout.mock.calls.every(
-        ([, , orientation]) => orientation === 'horizontal',
-      ),
-    ).toBe(true)
+    expect(computeLayout.mock.calls.at(-1)?.[2]).toBe('horizontal')
     const parentCard = within(miniTree)
       .getByRole('button', { name: 'Pat' })
       .closest<HTMLElement>('.person-card')!
@@ -350,6 +350,13 @@ describe('person-centered view', () => {
       .closest<HTMLElement>('.person-card')!
     expect(parseFloat(parentCard.style.left)).toBeLessThan(
       parseFloat(childCard.style.left),
+    )
+    await user.click(screen.getByRole('button', { name: 'Vertical view' }))
+    expect(parseFloat(parentCard.style.top)).toBeLessThan(
+      parseFloat(childCard.style.top),
+    )
+    expect(window.localStorage.getItem('family-tree-focused-orientation')).toBe(
+      'vertical',
     )
     expect(miniTree.querySelectorAll('svg path').length).toBeGreaterThan(0)
     for (const name of ['Sam', 'Ola', 'Kim']) {
@@ -386,7 +393,85 @@ describe('person-centered view', () => {
     expect(window.localStorage.getItem('family-tree-orientation')).toBe(
       'horizontal',
     )
-    expect(computeLayout.mock.calls.at(-1)?.[2]).toBe('horizontal')
+    expect(computeLayout.mock.calls.at(-1)?.[2]).toBe('vertical')
+    expect(
+      screen.getByRole('button', { name: 'Vertical view' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    cleanup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Fake')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    expect(
+      screen.getByRole('button', { name: 'Vertical view' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('zooms the mini tree with buttons, wheel and pinch while keeping navigation usable', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    const tree = screen.getByRole('region', { name: 'Family tree canvas' })
+    const surface = tree.querySelector<HTMLElement>('.focused-tree__surface')!
+    const originalWidth = parseFloat(tree.style.width)
+    await user.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(parseFloat(tree.style.width)).toBeLessThan(originalWidth)
+    expect(surface.style.transform).toBe('scale(0.8333333333333334)')
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(parseFloat(tree.style.width)).toBeCloseTo(originalWidth)
+    await user.click(screen.getByRole('button', { name: 'Zoom out' }))
+    fireEvent.wheel(surface, {
+      ctrlKey: true,
+      deltaY: -10,
+      clientX: 100,
+      clientY: 100,
+    })
+    expect(parseFloat(tree.style.width)).toBeGreaterThan(originalWidth / 1.2)
+    fireEvent.touchStart(surface, {
+      touches: [
+        { clientX: 0, clientY: 0 },
+        { clientX: 100, clientY: 0 },
+      ],
+    })
+    const widthBeforePinch = parseFloat(tree.style.width)
+    fireEvent.touchMove(surface, {
+      touches: [
+        { clientX: 0, clientY: 0 },
+        { clientX: 50, clientY: 0 },
+      ],
+    })
+    expect(parseFloat(tree.style.width)).toBeCloseTo(widthBeforePinch / 2)
+    fireEvent.touchEnd(surface, { touches: [] })
+    const viewport = tree.closest<HTMLElement>('.focused-view')!
+    viewport.scrollLeft = 100
+    viewport.scrollTop = 100
+    fireEvent.touchStart(surface, {
+      touches: [{ clientX: 100, clientY: 100 }],
+    })
+    fireEvent.touchMove(surface, {
+      touches: [{ clientX: 80, clientY: 70 }],
+    })
+    expect(viewport.scrollLeft).toBe(120)
+    expect(viewport.scrollTop).toBe(130)
+    fireEvent.touchEnd(surface, { touches: [] })
+    await user.click(screen.getByRole('button', { name: 'All people' }))
+    await user.click(screen.getByRole('button', { name: 'Anna' }))
+    expect(
+      screen.getByRole('region', { name: 'Family tree canvas' }).style.width,
+    ).toBe(tree.style.width)
+    const newTree = screen.getByRole('region', { name: 'Family tree canvas' })
+    Object.defineProperty(viewport, 'clientWidth', {
+      configurable: true,
+      value: 100,
+    })
+    Object.defineProperty(viewport, 'clientHeight', {
+      configurable: true,
+      value: 100,
+    })
+    await user.click(screen.getByRole('button', { name: 'Fit to screen' }))
+    expect(parseFloat(newTree.style.width)).toBeLessThanOrEqual(100)
   })
 
   it('counts each stored connection even when two people have multiple relationship types', async () => {

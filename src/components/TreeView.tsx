@@ -11,7 +11,6 @@ import {
 import { useTranslation } from 'react-i18next'
 import DeletePersonDialog from './DeletePersonDialog'
 import FocusedFamilyView from './FocusedFamilyView'
-import ViewModeSwitch from './ViewModeSwitch'
 import { DEATH_SYMBOL } from './dateSymbols'
 import { InlineNodeControls, NodeActions } from './NodeActions'
 import {
@@ -1644,7 +1643,6 @@ export default function TreeView({
           className={`panel detail-panel${relativeForm ? '' : ' detail-panel--person-details'}`}
           aria-label={selectedName}
         >
-          <ViewModeSwitch viewMode={viewMode} onChange={onChangeViewMode} />
           <button
             type="button"
             className="icon-pill detail-panel__close"

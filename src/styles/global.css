@@ -482,11 +482,6 @@ h1 {
   outline-offset: 2px;
 }
 
-.detail-panel > .view-mode-switch {
-  flex-shrink: 0;
-  margin-bottom: 16px;
-}
-
 .view-mode-switch button {
   min-width: 44px;
   min-height: 44px;
@@ -587,12 +582,26 @@ h1 {
 }
 
 .focused-tree {
-  width: max-content;
+  position: relative;
   margin-top: 24px;
+  overflow: clip;
 }
 
 .focused-tree__surface {
-  position: relative;
+  position: absolute;
+  transform-origin: top left;
+  touch-action: none;
+}
+
+.focused-tree__controls {
+  position: sticky;
+  left: max(16px, env(safe-area-inset-left));
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .focused-tree__card .person-card__identity {
