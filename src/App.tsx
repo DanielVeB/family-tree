@@ -14,6 +14,7 @@ import NewTreeDialog from './components/NewTreeDialog'
 import NameExportDialog from './components/NameExportDialog'
 import ReplaceTreeDialog from './components/ReplaceTreeDialog'
 import TreeView from './components/TreeView'
+import ViewModeSwitch from './components/ViewModeSwitch'
 import TimelineDialog from './timeline/TimelineDialog'
 import {
   buildExportFilename,
@@ -356,9 +357,8 @@ function App() {
   )
   const [showDriveLinkDialog, setShowDriveLinkDialog] = useState(false)
   const [driveLinkBusy, setDriveLinkBusy] = useState(false)
-  const [driveAuthToken, setDriveAuthToken] = useState<GoogleDriveAuthToken | null>(
-    null,
-  )
+  const [driveAuthToken, setDriveAuthToken] =
+    useState<GoogleDriveAuthToken | null>(null)
   const [pendingImport, setPendingImport] = useState<{
     tree: FamilyTree
     fileName: string
@@ -454,10 +454,10 @@ function App() {
         : state.tree.nodes.length === 0
           ? document.getElementById('start-new-tree')
           : viewPreference.mode === 'focused'
-          ? document.querySelector<HTMLButtonElement>(
-              '.view-mode-switch button',
-            )
-          : null
+            ? document.querySelector<HTMLButtonElement>(
+                '.view-mode-switch button',
+              )
+            : null
       target?.focus()
     })
   }, [state.tree, state.selectedId, viewPreference.mode])
@@ -708,7 +708,9 @@ function App() {
     showToast(
       {
         kind: 'move',
-        name: isSpacerNode(person) ? t('spacer.nodeLabel') : getDisplayName(person),
+        name: isSpacerNode(person)
+          ? t('spacer.nodeLabel')
+          : getDisplayName(person),
       },
       10_000,
     )
@@ -773,8 +775,18 @@ function App() {
     savedAt: Date,
     duplicateHint = false,
   ) {
-    dispatch({ type: 'save-complete', exportedAt: savedAt, exportTarget: target, tree })
-    showToast({ kind: 'export-success', filename: target.name, updated, duplicateHint })
+    dispatch({
+      type: 'save-complete',
+      exportedAt: savedAt,
+      exportTarget: target,
+      tree,
+    })
+    showToast({
+      kind: 'export-success',
+      filename: target.name,
+      updated,
+      duplicateHint,
+    })
   }
 
   function finishLocalExport(
@@ -785,7 +797,12 @@ function App() {
     duplicateHint = false,
   ) {
     if (state.driveSource) {
-      showToast({ kind: 'export-success', filename: target.name, updated, duplicateHint })
+      showToast({
+        kind: 'export-success',
+        filename: target.name,
+        updated,
+        duplicateHint,
+      })
       return
     }
     finishSave(target, updated, tree, savedAt, duplicateHint)
@@ -1053,7 +1070,9 @@ function App() {
         link,
         accessToken,
       )
-      const fileNameResult = normalizeFileName(importedFromDrive.source.fileName)
+      const fileNameResult = normalizeFileName(
+        importedFromDrive.source.fileName,
+      )
       const imported = {
         tree: importedFromDrive.tree,
         fileName: importedFromDrive.source.fileName,
@@ -1070,8 +1089,12 @@ function App() {
       applyImport(imported)
     } catch (error) {
       if (error instanceof GoogleDriveError) {
-        if (error.code === 'invalidLink') showToast({ kind: 'drive-link-error' })
-        else if (error.code === 'permissionDenied' || error.code === 'notFound') {
+        if (error.code === 'invalidLink')
+          showToast({ kind: 'drive-link-error' })
+        else if (
+          error.code === 'permissionDenied' ||
+          error.code === 'notFound'
+        ) {
           showToast({ kind: 'drive-open-access-error' })
         } else if (error.code === 'invalidJson') {
           showToast({ kind: 'drive-open-json-error' })
@@ -1139,35 +1162,43 @@ function App() {
   return (
     <div className="app-shell">
       <header className="top-bar">
-        <button
-          ref={homeButtonRef}
-          className="wordmark"
-          type="button"
-          disabled={exportBusy}
-          aria-label={t('homeLabel')}
-          onClick={() => {
-            if (!hasTree) return
-            if (hasUnexportedChanges) setShowHomeConfirmation(true)
-            else goHome()
-          }}
-        >
-          <span className="wordmark__logo" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 20v-9m-4 9h8M12 15l-4-3m4 0 4-3" />
-              <circle cx="7" cy="10" r="2.5" />
-              <circle cx="16.5" cy="7.5" r="2.5" />
-              <circle cx="11" cy="5.5" r="2.5" />
-            </svg>
-          </span>
-          <span className="wordmark__full">{t('appName')}</span>
-        </button>
+        <div className="top-bar__navigation">
+          <button
+            ref={homeButtonRef}
+            className="wordmark"
+            type="button"
+            disabled={exportBusy}
+            aria-label={t('homeLabel')}
+            onClick={() => {
+              if (!hasTree) return
+              if (hasUnexportedChanges) setShowHomeConfirmation(true)
+              else goHome()
+            }}
+          >
+            <span className="wordmark__logo" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 20v-9m-4 9h8M12 15l-4-3m4 0 4-3" />
+                <circle cx="7" cy="10" r="2.5" />
+                <circle cx="16.5" cy="7.5" r="2.5" />
+                <circle cx="11" cy="5.5" r="2.5" />
+              </svg>
+            </span>
+            <span className="wordmark__full">{t('appName')}</span>
+          </button>
+          {hasTree && (
+            <ViewModeSwitch
+              viewMode={viewPreference.mode}
+              onChange={changeViewMode}
+            />
+          )}
+        </div>
         <div className="top-bar__actions">
           {hasTree && !isMobileHeader && (
             <div className="export-controls">
@@ -1264,7 +1295,22 @@ function App() {
                 aria-label={t('timeline.open')}
                 onClick={() => setShowTimeline(true)}
               >
-                {t('timeline.open')}
+                <svg
+                  className="top-bar__timeline-icon"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <span className="top-bar__timeline-label">
+                  {t('timeline.open')}
+                </span>
               </button>
               <button
                 ref={exportButtonRef}
@@ -1281,7 +1327,21 @@ function App() {
                 }
                 onClick={saveTree}
               >
-                {state.driveSource ? t('save') : t('exportButton')}
+                <svg
+                  className="top-bar__save-icon"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 3h12l3 3v15H4V3h1zm2 0v6h10V3M7 21v-8h10v8" />
+                </svg>
+                <span className="top-bar__save-label">
+                  {state.driveSource ? t('save') : t('exportButton')}
+                </span>
               </button>
               <span
                 className="visually-hidden"

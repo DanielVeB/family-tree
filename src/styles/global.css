@@ -96,6 +96,21 @@ a:focus-visible {
   gap: 8px;
 }
 
+.top-bar__navigation {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.top-bar__timeline-icon,
+.top-bar__save-icon,
+.view-mode-switch__icon {
+  display: none;
+  width: 20px;
+  height: 20px;
+}
+
 .export-controls {
   display: flex;
   min-width: 0;
@@ -452,7 +467,7 @@ h1 {
 .view-mode-switch {
   display: inline-flex;
   width: fit-content;
-  max-width: calc(100% - 64px);
+  flex-shrink: 0;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--cream);
@@ -465,17 +480,6 @@ h1 {
   z-index: 1;
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-}
-
-.tree-workspace > .view-mode-switch {
-  position: absolute;
-  z-index: 3;
-  top: 16px;
-  left: max(16px, env(safe-area-inset-left));
-}
-
-.tree-workspace--detail-open > .view-mode-switch {
-  visibility: hidden;
 }
 
 .detail-panel > .view-mode-switch {
@@ -513,7 +517,7 @@ h1 {
 .focused-view__content {
   width: max-content;
   min-width: 100%;
-  padding: 80px max(16px, env(safe-area-inset-right))
+  padding: 16px max(16px, env(safe-area-inset-right))
     max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   overflow-wrap: anywhere;
 }
@@ -553,6 +557,20 @@ h1 {
   letter-spacing: -0.9px;
 }
 
+.focused-view__identity-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.focused-view__identity-heading h1 {
+  margin-bottom: 0;
+}
+
+.focused-view__info {
+  flex-shrink: 0;
+}
+
 .focused-view h2 {
   font-size: 24px;
   letter-spacing: -0.5px;
@@ -585,12 +603,17 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.focused-tree__card .person-card__controls {
-  justify-content: center;
-}
-
-.focused-tree__card .person-card__control-wrap {
-  flex: 0 0 44px;
+.focused-tree__connections {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  height: 44px;
+  place-items: center;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .focused-view__people {
@@ -2244,6 +2267,36 @@ h1 {
 }
 
 @media (max-width: 639px) {
+  .top-bar__navigation {
+    gap: 4px;
+  }
+
+  .top-bar .view-mode-switch__icon,
+  .top-bar__timeline-icon,
+  .top-bar__save-icon {
+    display: block;
+  }
+
+  .top-bar .view-mode-switch__label,
+  .top-bar__timeline-label,
+  .top-bar__save-label {
+    display: none;
+  }
+
+  .top-bar .view-mode-switch button {
+    display: grid;
+    padding: 0;
+    place-items: center;
+  }
+
+  .top-bar__primary-action:has(.top-bar__timeline-icon),
+  .top-bar__primary-action:has(.top-bar__save-icon) {
+    display: grid;
+    width: 44px;
+    padding: 0;
+    place-items: center;
+  }
+
   .drive-link-dialog {
     padding: 24px 16px;
   }

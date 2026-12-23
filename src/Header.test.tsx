@@ -43,6 +43,14 @@ describe('mobile header', () => {
     render(<App />)
     expect(screen.getByRole('button', { name: 'EN' })).toBeInTheDocument()
     await createTree(user)
+    const header = screen.getByRole('banner')
+    const switcher = within(header).getByRole('group', { name: 'Family view' })
+    expect(
+      within(switcher).getByRole('button', { name: 'People' }),
+    ).toBeInTheDocument()
+    expect(
+      within(switcher).getByRole('button', { name: 'Tree' }),
+    ).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Timeline' })).toBeInTheDocument()
     const exportButton = screen.getByRole('button', {
       name: 'Export tree as a file',

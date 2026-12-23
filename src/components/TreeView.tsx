@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import DeletePersonDialog from './DeletePersonDialog'
 import FocusedFamilyView from './FocusedFamilyView'
+import ViewModeSwitch from './ViewModeSwitch'
 import { DEATH_SYMBOL } from './dateSymbols'
 import { InlineNodeControls, NodeActions } from './NodeActions'
 import {
@@ -296,9 +297,10 @@ export default function TreeView({
   )
   const selectedHasTwoParents =
     selectedId !== null && getParentCount(tree, selectedId) >= 2
-  const selectedLevels = selectedId && viewMode === 'canvas'
-    ? getMoveLevelAvailability(tree, selectedId)
-    : []
+  const selectedLevels =
+    selectedId && viewMode === 'canvas'
+      ? getMoveLevelAvailability(tree, selectedId)
+      : []
   const isMovePopoverOpen =
     selectedId !== null && movePopoverOpenForId === selectedId
   const spacerIds = useMemo(
@@ -717,7 +719,8 @@ export default function TreeView({
         return
       }
     }
-    if (isPhoneViewport()) detailPanelRef.current?.focus({ preventScroll: true })
+    if (isPhoneViewport())
+      detailPanelRef.current?.focus({ preventScroll: true })
     else relativeFirstNameRef.current?.focus()
   }, [editing])
 
@@ -1338,13 +1341,13 @@ export default function TreeView({
     <div
       className={`tree-workspace${relativeForm || editing || editingMarriage ? ' tree-workspace--detail-open' : ''}`}
     >
-      <ViewModeSwitch viewMode={viewMode} onChange={onChangeViewMode} />
       {viewMode === 'focused' ? (
         <FocusedFamilyView
           tree={tree}
           focusedId={focusedPersonId}
-          orientation={orientation}
-          inactive={Boolean(relativeForm || editing || editingMarriage || deletePreview)}
+          inactive={Boolean(
+            relativeForm || editing || editingMarriage || deletePreview,
+          )}
           onSelect={onSelect}
           onEdit={openPersonDetails}
           onShowCanvas={() => onChangeViewMode('canvas')}
@@ -1353,7 +1356,9 @@ export default function TreeView({
         <div
           ref={canvasRef}
           className="tree-canvas"
-          inert={Boolean(relativeForm || editing || editingMarriage || deletePreview)}
+          inert={Boolean(
+            relativeForm || editing || editingMarriage || deletePreview,
+          )}
           onPointerDown={pointerDown}
           onPointerMove={pointerMove}
           onPointerUp={pointerUp}
@@ -1865,38 +1870,6 @@ export default function TreeView({
   )
 }
 
-function ViewModeSwitch({
-  viewMode,
-  onChange,
-}: {
-  viewMode: 'focused' | 'canvas'
-  onChange: (mode: 'focused' | 'canvas') => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div
-      className="view-mode-switch"
-      role="group"
-      aria-label={t('focused.viewLabel')}
-    >
-      <button
-        type="button"
-        aria-pressed={viewMode === 'focused'}
-        onClick={() => onChange('focused')}
-      >
-        {t('focused.viewPeople')}
-      </button>
-      <button
-        type="button"
-        aria-pressed={viewMode === 'canvas'}
-        onClick={() => onChange('canvas')}
-      >
-        {t('focused.viewCanvas')}
-      </button>
-    </div>
-  )
-}
-
 function focusPersonControl(
   personId: string,
   control: 'identity' | 'info' | 'move',
@@ -1907,7 +1880,14 @@ function focusPersonControl(
     move: 'person-card__control--move',
   }[control]
   const person = document.getElementById(`person-${personId}`)
-  const target = person?.querySelector<HTMLButtonElement>(`.${className}`)
+  const headingInfo = document.querySelector<HTMLButtonElement>(
+    '.focused-view__info',
+  )
+  const target =
+    person?.querySelector<HTMLButtonElement>(`.${className}`) ??
+    (control === 'info' && headingInfo?.dataset.personId === personId
+      ? headingInfo
+      : null)
   target?.focus()
 }
 

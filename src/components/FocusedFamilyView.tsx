@@ -2,14 +2,12 @@ import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDateYears } from '../model/dates'
 import { getPeopleDirectory } from '../model/focusedView'
-import { type LayoutOrientation } from '../layout/computeLayout'
 import FocusedTree from './FocusedTree'
 import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
 
 interface FocusedFamilyViewProps {
   tree: FamilyTree
   focusedId: string | null
-  orientation: LayoutOrientation
   inactive: boolean
   onSelect: (id: string) => void
   onEdit: (person: PersonNode) => void
@@ -19,7 +17,6 @@ interface FocusedFamilyViewProps {
 export default function FocusedFamilyView({
   tree,
   focusedId,
-  orientation,
   inactive,
   onSelect,
   onEdit,
@@ -160,23 +157,28 @@ export default function FocusedFamilyView({
         ) : person ? (
           <>
             <section className="focused-view__identity">
-              <h1 ref={headingRef} tabIndex={-1}>
-                {getDisplayName(person)}
-              </h1>
+              <div className="focused-view__identity-heading">
+                <h1 ref={headingRef} tabIndex={-1}>
+                  {getDisplayName(person)}
+                </h1>
+                <button
+                  type="button"
+                  className="icon-pill focused-view__info"
+                  data-person-id={person.id}
+                  aria-label={t('nodeActions.info')}
+                  title={t('nodeActions.info')}
+                  onClick={() => onEdit(person)}
+                >
+                  <span aria-hidden="true">ℹ</span>
+                </button>
+              </div>
               {years(person) && <p>{years(person)}</p>}
             </section>
             <FocusedTree
               tree={tree}
               focusedId={person.id}
-              orientation={orientation}
               scrollRef={viewRef}
               onSelect={navigate}
-              onEdit={(selectedPerson) => {
-                if (person.id !== selectedPerson.id) {
-                  setHistory((previous) => [...previous, person.id])
-                }
-                onEdit(selectedPerson)
-              }}
             />
           </>
         ) : (

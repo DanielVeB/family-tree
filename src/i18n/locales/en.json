@@ -160,6 +160,8 @@
   "focused.viewLabel": "Family view",
   "focused.viewPeople": "People",
   "focused.viewCanvas": "Tree",
+  "focused.connections_one": "{{count}} connection",
+  "focused.connections_other": "{{count}} connections",
   "focused.directory": "All people",
   "focused.closeDirectory": "Close people list",
   "focused.part": "Family part {{number}}",

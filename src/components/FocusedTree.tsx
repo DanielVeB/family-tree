@@ -1,27 +1,22 @@
 import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type LayoutOrientation } from '../layout/computeLayout'
 import { computeFocusedLayout } from '../layout/computeFocusedLayout'
 import { formatDateYears, formatPartialDate } from '../model/dates'
 import { getFocusedTree } from '../model/focusedView'
-import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
+import { getDisplayName, type FamilyTree } from '../model/tree'
 
 const cardWidth = 160
 
 export default function FocusedTree({
   tree,
   focusedId,
-  orientation,
   scrollRef,
   onSelect,
-  onEdit,
 }: {
   tree: FamilyTree
   focusedId: string
-  orientation: LayoutOrientation
   scrollRef: RefObject<HTMLDivElement | null>
   onSelect: (id: string) => void
-  onEdit: (person: PersonNode) => void
 }) {
   const { t, i18n } = useTranslation()
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -30,9 +25,17 @@ export default function FocusedTree({
     [tree, focusedId],
   )
   const layout = useMemo(
-    () => computeFocusedLayout(focusedTree, cardWidth, orientation),
-    [focusedTree, orientation],
+    () => computeFocusedLayout(focusedTree, cardWidth, 'horizontal'),
+    [focusedTree],
   )
+  const connectionCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const edge of tree.edges) {
+      counts.set(edge.from, (counts.get(edge.from) ?? 0) + 1)
+      counts.set(edge.to, (counts.get(edge.to) ?? 0) + 1)
+    }
+    return counts
+  }, [tree.edges])
 
   useLayoutEffect(() => {
     const viewport = scrollRef.current
@@ -93,10 +96,11 @@ export default function FocusedTree({
             ),
           )}
         </svg>
-        {focusedTree.nodes.map((person) => {
+        {focusedTree.nodes.map((person, index) => {
           const point = layout.positions[person.id]
           if (!point) return null
           const name = getDisplayName(person)
+          const count = connectionCounts.get(person.id) ?? 0
           const dates = formatDateYears(
             person.data.dateOfBirth,
             person.data.dateOfDeath,
@@ -118,6 +122,7 @@ export default function FocusedTree({
                 type="button"
                 className="person-card__identity"
                 aria-label={name}
+                aria-describedby={`focused-tree-connections-${index}`}
                 aria-pressed={person.id === focusedId}
                 onClick={() => onSelect(person.id)}
               >
@@ -129,22 +134,14 @@ export default function FocusedTree({
                   {dates && <span className="person-card__dates">{dates}</span>}
                 </span>
               </button>
-              <div
-                className="person-card__controls"
-                role="toolbar"
-                aria-label={t('nodeActions.groupLabel', { name })}
-              >
-                <div className="person-card__control-wrap">
-                  <button
-                    type="button"
-                    className="icon-pill person-card__control person-card__control--info"
-                    aria-label={t('nodeActions.info')}
-                    title={t('nodeActions.info')}
-                    onClick={() => onEdit(person)}
-                  >
-                    <span aria-hidden="true">ℹ</span>
-                  </button>
-                </div>
+              <div className="focused-tree__connections">
+                <span aria-hidden="true">+ {count}</span>
+                <span
+                  className="visually-hidden"
+                  id={`focused-tree-connections-${index}`}
+                >
+                  {t('focused.connections', { count })}
+                </span>
               </div>
             </div>
           )

@@ -110,6 +110,9 @@ describe('person-centered view', () => {
     await user.type(screen.getByLabelText('Imię'), 'Żaneta')
     await user.click(screen.getByRole('button', { name: 'Utwórz drzewo' }))
     expect(screen.getByRole('heading', { name: 'Żaneta' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Żaneta' }),
+    ).toHaveAccessibleDescription('0 połączeń')
     await user.click(screen.getByRole('button', { name: 'Wszystkie osoby' }))
     expect(
       screen.getByRole('heading', { name: 'Część rodziny 1' }),
@@ -119,7 +122,7 @@ describe('person-centered view', () => {
     ).toBeInTheDocument()
   })
 
-  it('uses the node info action and returns focus to it after editing', async () => {
+  it('uses the heading info action and returns focus to it after editing', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
@@ -141,7 +144,7 @@ describe('person-centered view', () => {
     await waitFor(() => expect(info).toHaveFocus())
   })
 
-  it('opens the details of an unselected node directly', async () => {
+  it('navigates to a node before opening its details', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
@@ -151,6 +154,7 @@ describe('person-centered view', () => {
     await user.click(screen.getByRole('button', { name: 'Add child' }))
     await user.type(screen.getByLabelText('First name'), 'Mia')
     await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(screen.getByRole('button', { name: 'Anna' }))
     await user.click(personInfo('Anna'))
     expect(screen.getByLabelText('First name')).toHaveValue('Anna')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -191,10 +195,8 @@ describe('person-centered view', () => {
   })
 
   function personInfo(name: string) {
-    const identity = screen.getByRole('button', { name })
-    const card = identity.closest<HTMLElement>('.person-card')
-    if (!card) throw new Error(`Missing card for ${name}`)
-    return within(card).getByRole('button', { name: 'Info' })
+    const heading = screen.getByRole('heading', { name })
+    return within(heading.parentElement!).getByRole('button', { name: 'Info' })
   }
 
   it('navigates a large imported tree and disconnected people without laying out the entire tree', async () => {
@@ -226,6 +228,9 @@ describe('person-centered view', () => {
     expect(
       await screen.findByRole('heading', { name: 'Fake0' }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Fake1' }),
+    ).toHaveAccessibleDescription('1 connection')
     await user.click(screen.getByRole('button', { name: 'Fake1' }))
     expect(screen.getByRole('heading', { name: 'Fake1' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -282,6 +287,8 @@ describe('person-centered view', () => {
 
   it('shows a mini tree and refreshes relatives when a node is selected', async () => {
     const user = userEvent.setup()
+    const computeLayout = vi.spyOn(layout, 'computeLayout')
+    window.localStorage.setItem('family-tree-orientation', 'vertical')
     const nodes = [
       ['focus', 'Anna', 1, 0],
       ['parent', 'Pat', 0, 0],
@@ -320,6 +327,30 @@ describe('person-centered view', () => {
     for (const name of ['Anna', 'Pat', 'Mia', 'Alex', 'Jan']) {
       expect(within(miniTree).getByRole('button', { name })).toBeInTheDocument()
     }
+    expect(
+      within(miniTree).getByRole('button', { name: 'Anna' }),
+    ).toHaveAccessibleDescription('3 connections')
+    expect(
+      within(miniTree).getByRole('button', { name: 'Mia' }),
+    ).toHaveAccessibleDescription('3 connections')
+    expect(
+      within(miniTree).getByRole('button', { name: 'Jan' }),
+    ).toHaveAccessibleDescription('2 connections')
+    expect(miniTree.querySelector('.person-card__control--info')).toBeNull()
+    expect(
+      computeLayout.mock.calls.every(
+        ([, , orientation]) => orientation === 'horizontal',
+      ),
+    ).toBe(true)
+    const parentCard = within(miniTree)
+      .getByRole('button', { name: 'Pat' })
+      .closest<HTMLElement>('.person-card')!
+    const childCard = within(miniTree)
+      .getByRole('button', { name: 'Jan' })
+      .closest<HTMLElement>('.person-card')!
+    expect(parseFloat(parentCard.style.left)).toBeLessThan(
+      parseFloat(childCard.style.left),
+    )
     expect(miniTree.querySelectorAll('svg path').length).toBeGreaterThan(0)
     for (const name of ['Sam', 'Ola', 'Kim']) {
       expect(
@@ -343,5 +374,50 @@ describe('person-centered view', () => {
     }
     await user.click(screen.getByRole('button', { name: 'Kim' }))
     expect(screen.getByRole('heading', { name: 'Kim' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Kim' }),
+    ).toHaveAccessibleDescription('0 connections')
+    await user.click(screen.getByRole('button', { name: 'Tree' }))
+    expect(
+      screen.getByRole('button', { name: 'Vertical view' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Horizontal view' }))
+    await user.click(screen.getByRole('button', { name: 'People' }))
+    expect(window.localStorage.getItem('family-tree-orientation')).toBe(
+      'horizontal',
+    )
+    expect(computeLayout.mock.calls.at(-1)?.[2]).toBe('horizontal')
+  })
+
+  it('counts each stored connection even when two people have multiple relationship types', async () => {
+    const user = userEvent.setup()
+    const text = JSON.stringify({
+      version: 1,
+      nodes: ['Anna', 'Mia'].map((firstName, order) => ({
+        id: `fake-${order}`,
+        data: { firstName },
+        metaData: { layer: 0, order },
+      })),
+      edges: [
+        { from: 'fake-0', to: 'fake-1', type: 'sibling' },
+        { from: 'fake-1', to: 'fake-0', type: 'marriage' },
+      ],
+    })
+    const file = new File([text], 'fake.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: async () => text })
+    render(<App />)
+    await user.upload(
+      screen.getByLabelText('Import a tree from a file', { selector: 'input' }),
+      file,
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Anna' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Mia' }),
+    ).toHaveAccessibleDescription('2 connections')
+    expect(
+      screen.getByRole('button', { name: 'Mia' }).closest('.person-card'),
+    ).toHaveTextContent('+ 2')
   })
 })
