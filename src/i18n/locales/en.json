@@ -165,7 +165,6 @@
   "focused.part": "Family part {{number}}",
   "focused.generation": "Generation {{level}}",
   "focused.back": "Back",
-  "focused.details": "Person details",
   "focused.noPeople": "This tree only has empty nodes.",
   "focused.showCanvas": "Show tree",
   "canvasControls": "Canvas controls",

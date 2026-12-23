@@ -4,13 +4,7 @@ import { formatDateYears } from '../model/dates'
 import { getPeopleDirectory } from '../model/focusedView'
 import { type LayoutOrientation } from '../layout/computeLayout'
 import FocusedTree from './FocusedTree'
-import {
-  getDisplayName,
-  getParentCount,
-  type FamilyTree,
-  type PersonNode,
-  type RelativeKind,
-} from '../model/tree'
+import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
 
 interface FocusedFamilyViewProps {
   tree: FamilyTree
@@ -19,7 +13,6 @@ interface FocusedFamilyViewProps {
   inactive: boolean
   onSelect: (id: string) => void
   onEdit: (person: PersonNode) => void
-  onAddRelative: (kind: RelativeKind) => void
   onShowCanvas: () => void
 }
 
@@ -30,7 +23,6 @@ export default function FocusedFamilyView({
   inactive,
   onSelect,
   onEdit,
-  onAddRelative,
   onShowCanvas,
 }: FocusedFamilyViewProps) {
   const { t } = useTranslation()
@@ -124,6 +116,10 @@ export default function FocusedFamilyView({
               const nextOpen = !directoryOpen
               setDirectoryOpen(nextOpen)
               if (nextOpen) {
+                if (viewRef.current) {
+                  viewRef.current.scrollLeft = 0
+                  viewRef.current.scrollTop = 0
+                }
                 window.requestAnimationFrame(() =>
                   directoryHeadingRef.current?.focus(),
                 )
@@ -136,7 +132,10 @@ export default function FocusedFamilyView({
           </button>
         </div>
         {directoryOpen ? (
-          <section aria-label={t('focused.directory')}>
+          <section
+            className="focused-view__directory"
+            aria-label={t('focused.directory')}
+          >
             <h2 ref={directoryHeadingRef} tabIndex={-1}>
               {t('focused.directory')}
             </h2>
@@ -160,57 +159,25 @@ export default function FocusedFamilyView({
           </section>
         ) : person ? (
           <>
-            <section
-              className="focused-view__identity"
-              id={`person-${person.id}`}
-              tabIndex={-1}
-            >
+            <section className="focused-view__identity">
               <h1 ref={headingRef} tabIndex={-1}>
                 {getDisplayName(person)}
               </h1>
               {years(person) && <p>{years(person)}</p>}
-              <button
-                className="button button--ghost focused-view__edit"
-                type="button"
-                onClick={() => onEdit(person)}
-              >
-                {t('focused.details')}
-              </button>
             </section>
             <FocusedTree
               tree={tree}
               focusedId={person.id}
               orientation={orientation}
+              scrollRef={viewRef}
               onSelect={navigate}
+              onEdit={(selectedPerson) => {
+                if (person.id !== selectedPerson.id) {
+                  setHistory((previous) => [...previous, person.id])
+                }
+                onEdit(selectedPerson)
+              }}
             />
-            <div
-              className="focused-view__actions"
-              role="group"
-              aria-label={t('nodeActions.groupLabel', {
-                name: getDisplayName(person),
-              })}
-            >
-              {(
-                [
-                  ['parent', 'nodeActions.addParent'],
-                  ['partner', 'nodeActions.addPartner'],
-                  ['child', 'nodeActions.addChild'],
-                  ['sibling', 'nodeActions.addSibling'],
-                ] as const
-              ).map(([kind, label]) => (
-                <button
-                  className="button button--ghost"
-                  key={kind}
-                  type="button"
-                  disabled={
-                    kind === 'parent' && getParentCount(tree, person.id) >= 2
-                  }
-                  onClick={() => onAddRelative(kind)}
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
           </>
         ) : (
           <section>

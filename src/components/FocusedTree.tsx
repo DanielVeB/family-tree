@@ -1,10 +1,10 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LAYOUT_SPACING, type LayoutOrientation } from '../layout/computeLayout'
+import { type LayoutOrientation } from '../layout/computeLayout'
 import { computeFocusedLayout } from '../layout/computeFocusedLayout'
 import { formatDateYears, formatPartialDate } from '../model/dates'
 import { getFocusedTree } from '../model/focusedView'
-import { getDisplayName, type FamilyTree } from '../model/tree'
+import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
 
 const cardWidth = 160
 
@@ -12,15 +12,19 @@ export default function FocusedTree({
   tree,
   focusedId,
   orientation,
+  scrollRef,
   onSelect,
+  onEdit,
 }: {
   tree: FamilyTree
   focusedId: string
   orientation: LayoutOrientation
+  scrollRef: RefObject<HTMLDivElement | null>
   onSelect: (id: string) => void
+  onEdit: (person: PersonNode) => void
 }) {
   const { t, i18n } = useTranslation()
-  const viewportRef = useRef<HTMLDivElement>(null)
+  const surfaceRef = useRef<HTMLDivElement>(null)
   const focusedTree = useMemo(
     () => getFocusedTree(tree, focusedId),
     [tree, focusedId],
@@ -31,23 +35,22 @@ export default function FocusedTree({
   )
 
   useLayoutEffect(() => {
-    const viewport = viewportRef.current
+    const viewport = scrollRef.current
+    const surface = surfaceRef.current
     const point = layout.positions[focusedId]
-    if (!viewport || !point) return
-    viewport.scrollLeft = point.x + cardWidth / 2 - viewport.clientWidth / 2
-    viewport.scrollTop =
-      point.y + LAYOUT_SPACING.cardHeight / 2 - viewport.clientHeight / 2
-  }, [focusedId, layout])
+    if (!viewport || !surface || !point) return
+    const surfaceLeft =
+      surface.getBoundingClientRect().left -
+      viewport.getBoundingClientRect().left +
+      viewport.scrollLeft
+    viewport.scrollLeft =
+      surfaceLeft + point.x + cardWidth / 2 - viewport.clientWidth / 2
+  }, [focusedId, layout, scrollRef])
 
   return (
-    <div
-      ref={viewportRef}
-      className="focused-tree"
-      role="region"
-      aria-label={t('treeCanvas')}
-      tabIndex={0}
-    >
+    <div className="focused-tree" role="region" aria-label={t('treeCanvas')}>
       <div
+        ref={surfaceRef}
         className="focused-tree__surface"
         style={{ width: layout.width, height: layout.height }}
       >
@@ -106,8 +109,10 @@ export default function FocusedTree({
           return (
             <div
               key={person.id}
+              id={`person-${person.id}`}
               className={`person-card focused-tree__card${person.id === focusedId ? ' person-card--selected' : ''}`}
               style={{ left: point.x, top: point.y, width: cardWidth }}
+              tabIndex={-1}
             >
               <button
                 type="button"
@@ -124,6 +129,23 @@ export default function FocusedTree({
                   {dates && <span className="person-card__dates">{dates}</span>}
                 </span>
               </button>
+              <div
+                className="person-card__controls"
+                role="toolbar"
+                aria-label={t('nodeActions.groupLabel', { name })}
+              >
+                <div className="person-card__control-wrap">
+                  <button
+                    type="button"
+                    className="icon-pill person-card__control person-card__control--info"
+                    aria-label={t('nodeActions.info')}
+                    title={t('nodeActions.info')}
+                    onClick={() => onEdit(person)}
+                  >
+                    <span aria-hidden="true">ℹ</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )
         })}

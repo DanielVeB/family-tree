@@ -1347,7 +1347,6 @@ export default function TreeView({
           inactive={Boolean(relativeForm || editing || editingMarriage || deletePreview)}
           onSelect={onSelect}
           onEdit={openPersonDetails}
-          onAddRelative={openRelativeForm}
           onShowCanvas={() => onChangeViewMode('canvas')}
         />
       ) : (
@@ -1908,9 +1907,7 @@ function focusPersonControl(
     move: 'person-card__control--move',
   }[control]
   const person = document.getElementById(`person-${personId}`)
-  const target =
-    person?.querySelector<HTMLButtonElement>(`.${className}`) ??
-    person?.querySelector<HTMLButtonElement>('.focused-view__edit')
+  const target = person?.querySelector<HTMLButtonElement>(`.${className}`)
   target?.focus()
 }
 

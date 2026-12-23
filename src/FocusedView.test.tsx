@@ -35,7 +35,7 @@ describe('person-centered view', () => {
     await user.click(screen.getByRole('button', { name: 'Create tree' }))
 
     expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Person details' }))
+    await user.click(personInfo('Anna'))
     const firstName = screen.getByLabelText('First name')
     await user.clear(firstName)
     await user.type(firstName, 'Anna Testowa')
@@ -57,6 +57,10 @@ describe('person-centered view', () => {
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
     await user.type(screen.getByLabelText('First name'), 'Anna')
     await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    expect(
+      screen.queryByRole('button', { name: 'Add child' }),
+    ).not.toBeInTheDocument()
+    await user.click(personInfo('Anna'))
     await user.click(screen.getByRole('button', { name: 'Add child' }))
     expect(screen.getByLabelText('First name')).not.toHaveFocus()
     await user.type(screen.getByLabelText('First name'), 'Mia')
@@ -64,7 +68,7 @@ describe('person-centered view', () => {
 
     expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Person details' }))
+    await user.click(personInfo('Mia'))
     await user.type(screen.getByLabelText('Last name'), 'Testowa')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(
@@ -78,10 +82,11 @@ describe('person-centered view', () => {
     await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
     await user.type(screen.getByLabelText('First name'), 'Anna')
     await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    await user.click(personInfo('Anna'))
     await user.click(screen.getByRole('button', { name: 'Add child' }))
     await user.type(screen.getByLabelText('First name'), 'Mia')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await user.click(screen.getByRole('button', { name: 'Person details' }))
+    await user.click(personInfo('Mia'))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', {
@@ -114,6 +119,47 @@ describe('person-centered view', () => {
     ).toBeInTheDocument()
   })
 
+  it('uses the node info action and returns focus to it after editing', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    const info = personInfo('Anna')
+    expect(info).toHaveTextContent('ℹ')
+    expect(info).toHaveAttribute('title', 'Info')
+    expect(
+      screen.queryByRole('button', { name: 'Person details' }),
+    ).not.toBeInTheDocument()
+    const tree = screen.getByRole('region', { name: 'Family tree canvas' })
+    expect(tree.closest('.focused-view')).not.toBeNull()
+    expect(tree).not.toHaveAttribute('tabindex')
+    await user.click(info)
+    expect(tree.closest('.focused-view')).toHaveAttribute('inert')
+    expect(screen.getByLabelText('First name')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(info).toHaveFocus())
+  })
+
+  it('opens the details of an unselected node directly', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+    await user.click(personInfo('Anna'))
+    await user.click(screen.getByRole('button', { name: 'Add child' }))
+    await user.type(screen.getByLabelText('First name'), 'Mia')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(personInfo('Anna'))
+    expect(screen.getByLabelText('First name')).toHaveValue('Anna')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('heading', { name: 'Anna' })).toBeInTheDocument()
+    await waitFor(() => expect(personInfo('Anna')).toHaveFocus())
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('heading', { name: 'Mia' })).toBeInTheDocument()
+  })
+
   it('lets spacer-only trees return to the canvas', async () => {
     const user = userEvent.setup()
     const text = JSON.stringify({
@@ -127,6 +173,7 @@ describe('person-centered view', () => {
       ],
       edges: [],
     })
+
     const file = new File([text], 'fake.json', { type: 'application/json' })
     Object.defineProperty(file, 'text', { value: async () => text })
     render(<App />)
@@ -142,6 +189,13 @@ describe('person-centered view', () => {
       screen.getByRole('button', { name: 'Empty node' }),
     ).toBeInTheDocument()
   })
+
+  function personInfo(name: string) {
+    const identity = screen.getByRole('button', { name })
+    const card = identity.closest<HTMLElement>('.person-card')
+    if (!card) throw new Error(`Missing card for ${name}`)
+    return within(card).getByRole('button', { name: 'Info' })
+  }
 
   it('navigates a large imported tree and disconnected people without laying out the entire tree', async () => {
     const user = userEvent.setup()
