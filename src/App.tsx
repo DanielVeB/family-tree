@@ -38,6 +38,7 @@ import {
   signInToGoogleDrive,
   type GoogleDriveAuthToken,
 } from './io/googleDriveAuth'
+import { saveRecentDriveFile } from './io/recentDriveFiles'
 import {
   addFirstPerson,
   addSpacerNode,
@@ -337,6 +338,7 @@ function App() {
     fileName: string
     exportTarget: ExportTarget | null
     driveSource: GoogleDriveSource | null
+    driveLink?: string
   } | null>(null)
   const [pendingExport, setPendingExport] = useState<{
     text: string
@@ -930,6 +932,7 @@ function App() {
     fileName: string
     exportTarget: ExportTarget | null
     driveSource: GoogleDriveSource | null
+    driveLink?: string
   }) {
     clearToast()
     dispatch({
@@ -942,7 +945,18 @@ function App() {
     setShowDriveLinkDialog(false)
     setDriveLinkBusy(false)
     setShowNewTreeDialog(false)
-    showToast({ kind: 'import-success', count: imported.tree.nodes.length })
+    const savedRecent =
+      !imported.driveSource ||
+      !imported.driveLink ||
+      saveRecentDriveFile({
+        fileId: imported.driveSource.fileId,
+        fileName: imported.driveSource.fileName,
+        link: imported.driveLink,
+      })
+    showToast({
+      kind: savedRecent ? 'import-success' : 'drive-recent-save-error',
+      count: imported.tree.nodes.length,
+    })
   }
 
   async function importFile(file: File | undefined) {
@@ -991,6 +1005,7 @@ function App() {
           ? { name: fileNameResult.name, confirmed: false }
           : null,
         driveSource: importedFromDrive.source,
+        driveLink: link,
       }
       if (hasUnexportedChanges) {
         setPendingImport(imported)
@@ -1027,6 +1042,7 @@ function App() {
 
   const cancelImportConfirmation = useCallback(() => {
     setPendingImport(null)
+    if (showDriveLinkDialog) return
     window.requestAnimationFrame(() => {
       if (window.innerWidth < compactHeaderBreakpoint) {
         headerActionsMenuButtonRef.current?.focus()
@@ -1034,7 +1050,7 @@ function App() {
         importButtonRef.current?.focus()
       }
     })
-  }, [])
+  }, [showDriveLinkDialog])
 
   const statusText =
     status === 'loaded'
@@ -1389,7 +1405,7 @@ function App() {
           onCancel={cancelHomeConfirmation}
         />
       )}
-      {showDriveLinkDialog && (
+      {showDriveLinkDialog && !pendingImport && (
         <DriveLinkDialog
           busy={driveLinkBusy}
           onOpen={(link) => {

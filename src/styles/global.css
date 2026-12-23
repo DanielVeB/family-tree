@@ -198,12 +198,44 @@ a:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.drive-link-dialog {
+  width: min(100%, 480px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  padding: 24px;
+}
+
 .drive-link-dialog h2 {
   margin: 0 0 24px;
   font-size: 28px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.9px;
+}
+
+.drive-link-dialog__recent {
+  margin-bottom: 24px;
+}
+
+.drive-link-dialog__recent h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.drive-link-dialog__recent ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drive-link-dialog__recent button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .export-button {
@@ -1485,6 +1517,13 @@ h1 {
 .replace-tree-dialog {
   width: min(100%, 480px);
   padding: 24px;
+}
+
+.drive-link-dialog {
+  align-self: end;
+  max-height: 100dvh;
+  padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
 }
 
 .name-export-dialog {

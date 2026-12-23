@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { loadRecentDriveFiles } from '../io/recentDriveFiles'
 
 interface DriveLinkDialogProps {
   busy: boolean
@@ -15,6 +16,7 @@ export default function DriveLinkDialog({
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const [link, setLink] = useState('')
+  const [recent] = useState(loadRecentDriveFiles)
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -47,6 +49,34 @@ export default function DriveLinkDialog({
         aria-labelledby="drive-link-title"
       >
         <h2 id="drive-link-title">{t('driveLink.openTitle')}</h2>
+        {!recent.available && (
+          <p role="status">{t('driveLink.recentLoadError')}</p>
+        )}
+        {recent.files.length > 0 && (
+          <div className="drive-link-dialog__recent">
+            <h3>{t('driveLink.recentTitle')}</h3>
+            <ul>
+              {recent.files.map((file) => (
+                <li key={file.fileId}>
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    onClick={() => onOpen(file.link)}
+                    disabled={busy}
+                  >
+                    {recent.files.some(
+                      (other) =>
+                        other.fileId !== file.fileId &&
+                        other.fileName === file.fileName,
+                    )
+                      ? `${file.fileName} (${file.fileId})`
+                      : file.fileName}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <form onSubmit={submit} noValidate>
           <div className="field">
             <label htmlFor="drive-link-input">{t('driveLink.label')}</label>

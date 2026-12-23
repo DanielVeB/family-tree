@@ -9,6 +9,7 @@ export type ToastMessage =
     }
   | { kind: 'export-error' }
   | { kind: 'import-success'; count: number }
+  | { kind: 'drive-recent-save-error'; count: number }
   | { kind: 'import-error' }
   | { kind: 'drive-link-error' }
   | { kind: 'drive-open-access-error' }
@@ -69,6 +70,8 @@ export default function Toast({ message, onClose, onUndo }: ToastProps) {
         <p>{t('driveLink.errorSave')}</p>
       ) : message.kind === 'drive-config-error' ? (
         <p>{t('driveLink.errorMissingConfig')}</p>
+      ) : message.kind === 'drive-recent-save-error' ? (
+        <p>{t('driveLink.recentSaveError')}</p>
       ) : message.kind === 'import-success' ? (
         <p>{t('importSuccess', { count: message.count })}</p>
       ) : message.kind === 'delete' ? (

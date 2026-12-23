@@ -30,6 +30,8 @@ first if it has changes that were not exported.
 You can also open a shared tree from a Google Drive link. When a tree is loaded
 from Drive, **Save to Drive** overwrites that same file (after Google sign-in
 and only with edit access). Local export remains available as a separate action.
+The browser remembers links and names for up to three recently opened Drive
+files on this device. Clearing browser storage removes this list.
 
 ## Run locally
 
