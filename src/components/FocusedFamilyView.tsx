@@ -27,6 +27,7 @@ export default function FocusedFamilyView({
   const [directoryOpen, setDirectoryOpen] = useState(false)
   const [history, setHistory] = useState<string[]>([])
   const [scale, setScale] = useState(1)
+  const [controlsHost, setControlsHost] = useState<HTMLDivElement | null>(null)
   const [orientation, setOrientation] = useState<LayoutOrientation>(() =>
     window.localStorage.getItem('family-tree-focused-orientation') ===
     'vertical'
@@ -90,128 +91,140 @@ export default function FocusedFamilyView({
   }
 
   return (
-    <div
-      ref={viewRef}
-      className="focused-view"
-      inert={inactive}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && directoryOpen) {
-          event.stopPropagation()
-          setDirectoryOpen(false)
-          directoryButtonRef.current?.focus()
-        }
-      }}
-    >
-      <div className="focused-view__content">
-        <div className="focused-view__navigation">
-          <button
-            className="button button--ghost"
-            type="button"
-            disabled={validHistory.length === 0 || directoryOpen}
-            onClick={goBack}
-          >
-            {t('focused.back')}
-          </button>
-          <button
-            ref={directoryButtonRef}
-            className="button button--ghost"
-            type="button"
-            aria-expanded={directoryOpen}
-            onClick={() => {
-              const nextOpen = !directoryOpen
-              setDirectoryOpen(nextOpen)
-              if (nextOpen) {
-                if (viewRef.current) {
-                  viewRef.current.scrollLeft = 0
-                  viewRef.current.scrollTop = 0
-                }
-                window.requestAnimationFrame(() =>
-                  directoryHeadingRef.current?.focus(),
-                )
-              }
-            }}
-          >
-            {directoryOpen
-              ? t('focused.closeDirectory')
-              : t('focused.directory')}
-          </button>
-        </div>
-        {directoryOpen ? (
-          <section
-            className="focused-view__directory"
-            aria-label={t('focused.directory')}
-          >
-            <h2 ref={directoryHeadingRef} tabIndex={-1}>
-              {t('focused.directory')}
-            </h2>
-            {directory.map((part, index) => (
-              <section key={index}>
-                <h3>{t('focused.part', { number: index + 1 })}</h3>
-                {part.generations.map((generation) => (
-                  <section key={generation.layer}>
-                    <h4>
-                      {t('focused.generation', { level: generation.layer + 1 })}
-                    </h4>
-                    <ul className="focused-view__people">
-                      {generation.people.map((node) => (
-                        <li key={node.id}>{personButton(node)}</li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </section>
-            ))}
-          </section>
-        ) : person ? (
-          <>
-            <section className="focused-view__identity">
-              <div className="focused-view__identity-heading">
-                <h1 ref={headingRef} tabIndex={-1}>
-                  {getDisplayName(person)}
-                </h1>
-                <button
-                  type="button"
-                  className="icon-pill focused-view__info"
-                  data-person-id={person.id}
-                  aria-label={t('nodeActions.info')}
-                  title={t('nodeActions.info')}
-                  onClick={() => onEdit(person)}
-                >
-                  <span aria-hidden="true">ℹ</span>
-                </button>
-              </div>
-              {years(person) && <p>{years(person)}</p>}
-            </section>
-            <FocusedTree
-              tree={tree}
-              focusedId={person.id}
-              orientation={orientation}
-              onChangeOrientation={(next) => {
-                setOrientation(next)
-                window.localStorage.setItem(
-                  'family-tree-focused-orientation',
-                  next,
-                )
-              }}
-              scale={scale}
-              onScaleChange={setScale}
-              scrollRef={viewRef}
-              onSelect={navigate}
-            />
-          </>
-        ) : (
-          <section>
-            <p>{t('focused.noPeople')}</p>
+    <div className="focused-view-container">
+      <div
+        ref={viewRef}
+        className="focused-view"
+        inert={inactive}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && directoryOpen) {
+            event.stopPropagation()
+            setDirectoryOpen(false)
+            directoryButtonRef.current?.focus()
+          }
+        }}
+      >
+        <div
+          className={`focused-view__content${!directoryOpen && person ? ' focused-view__content--tree' : ''}`}
+        >
+          <div className="focused-view__navigation">
             <button
               className="button button--ghost"
               type="button"
-              onClick={onShowCanvas}
+              disabled={validHistory.length === 0 || directoryOpen}
+              onClick={goBack}
             >
-              {t('focused.showCanvas')}
+              {t('focused.back')}
             </button>
-          </section>
-        )}
+            <button
+              ref={directoryButtonRef}
+              className="button button--ghost"
+              type="button"
+              aria-expanded={directoryOpen}
+              onClick={() => {
+                const nextOpen = !directoryOpen
+                setDirectoryOpen(nextOpen)
+                if (nextOpen) {
+                  if (viewRef.current) {
+                    viewRef.current.scrollLeft = 0
+                    viewRef.current.scrollTop = 0
+                  }
+                  window.requestAnimationFrame(() =>
+                    directoryHeadingRef.current?.focus(),
+                  )
+                }
+              }}
+            >
+              {directoryOpen
+                ? t('focused.closeDirectory')
+                : t('focused.directory')}
+            </button>
+          </div>
+          {directoryOpen ? (
+            <section
+              className="focused-view__directory"
+              aria-label={t('focused.directory')}
+            >
+              <h2 ref={directoryHeadingRef} tabIndex={-1}>
+                {t('focused.directory')}
+              </h2>
+              {directory.map((part, index) => (
+                <section key={index}>
+                  <h3>{t('focused.part', { number: index + 1 })}</h3>
+                  {part.generations.map((generation) => (
+                    <section key={generation.layer}>
+                      <h4>
+                        {t('focused.generation', {
+                          level: generation.layer + 1,
+                        })}
+                      </h4>
+                      <ul className="focused-view__people">
+                        {generation.people.map((node) => (
+                          <li key={node.id}>{personButton(node)}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </section>
+              ))}
+            </section>
+          ) : person ? (
+            <>
+              <section className="focused-view__identity">
+                <div className="focused-view__identity-heading">
+                  <h1 ref={headingRef} tabIndex={-1}>
+                    {getDisplayName(person)}
+                  </h1>
+                  <button
+                    type="button"
+                    className="icon-pill focused-view__info"
+                    data-person-id={person.id}
+                    aria-label={t('nodeActions.info')}
+                    title={t('nodeActions.info')}
+                    onClick={() => onEdit(person)}
+                  >
+                    <span aria-hidden="true">ℹ</span>
+                  </button>
+                </div>
+                {years(person) && <p>{years(person)}</p>}
+              </section>
+              <FocusedTree
+                tree={tree}
+                focusedId={person.id}
+                orientation={orientation}
+                onChangeOrientation={(next) => {
+                  setOrientation(next)
+                  window.localStorage.setItem(
+                    'family-tree-focused-orientation',
+                    next,
+                  )
+                }}
+                scale={scale}
+                onScaleChange={setScale}
+                scrollRef={viewRef}
+                controlsHost={controlsHost}
+                onSelect={navigate}
+              />
+            </>
+          ) : (
+            <section>
+              <p>{t('focused.noPeople')}</p>
+              <button
+                className="button button--ghost"
+                type="button"
+                onClick={onShowCanvas}
+              >
+                {t('focused.showCanvas')}
+              </button>
+            </section>
+          )}
+        </div>
       </div>
+      <div
+        ref={setControlsHost}
+        className="focused-view__controls-host"
+        inert={inactive}
+      />
     </div>
   )
 }

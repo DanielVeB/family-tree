@@ -6,6 +6,7 @@ import {
   useRef,
   type RefObject,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { computeFocusedLayout } from '../layout/computeFocusedLayout'
 import { type LayoutOrientation } from '../layout/computeLayout'
@@ -23,6 +24,7 @@ export default function FocusedTree({
   scale,
   onScaleChange,
   scrollRef,
+  controlsHost,
   onSelect,
 }: {
   tree: FamilyTree
@@ -32,6 +34,7 @@ export default function FocusedTree({
   scale: number
   onScaleChange: (scale: number) => void
   scrollRef: RefObject<HTMLDivElement | null>
+  controlsHost: HTMLDivElement | null
   onSelect: (id: string) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -189,94 +192,101 @@ export default function FocusedTree({
 
   return (
     <>
-      <div
-        className="focused-tree__controls"
-        role="group"
-        aria-label={t('canvasControls')}
-      >
-        <button
-          type="button"
-          className="icon-pill"
-          aria-label={t('zoomIn')}
-          onClick={() => zoomTo(scaleRef.current * 1.2)}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className="icon-pill"
-          aria-label={t('zoomOut')}
-          onClick={() => zoomTo(scaleRef.current / 1.2)}
-        >
-          −
-        </button>
-        <button
-          type="button"
-          className="icon-pill icon-pill--fit"
-          aria-label={t('fitToScreen')}
-          onClick={() => {
-            const viewport = scrollRef.current
-            const surface = surfaceRef.current
-            if (
-              !viewport ||
-              !surface ||
-              !viewport.clientWidth ||
-              !viewport.clientHeight
-            )
-              return
-            const next = Math.max(
-              0.25,
-              Math.min(
-                2,
-                viewport.clientWidth / layout.width,
-                viewport.clientHeight / layout.height,
-              ),
-            )
-            const bounds = viewport.getBoundingClientRect()
-            const surfaceBounds = surface.getBoundingClientRect()
-            pendingScroll.current = {
-              left:
-                viewport.scrollLeft +
-                surfaceBounds.left -
-                bounds.left -
-                Math.max(0, (viewport.clientWidth - layout.width * next) / 2),
-              top: viewport.scrollTop + surfaceBounds.top - bounds.top,
-            }
-            if (next === scaleRef.current) {
-              viewport.scrollLeft = pendingScroll.current.left
-              viewport.scrollTop = pendingScroll.current.top
-              pendingScroll.current = null
-            } else {
-              scaleRef.current = next
-              onScaleChange(next)
-            }
-          }}
-        >
-          ↔
-        </button>
-        <div
-          className="canvas-controls__orientation"
-          role="group"
-          aria-label={t('orientation.label')}
-        >
-          <button
-            type="button"
-            aria-label={t('orientation.vertical')}
-            aria-pressed={orientation === 'vertical'}
-            onClick={() => onChangeOrientation('vertical')}
+      {controlsHost &&
+        createPortal(
+          <div
+            className="canvas-controls"
+            role="group"
+            aria-label={t('canvasControls')}
           >
-            {t('orientation.verticalShort')}
-          </button>
-          <button
-            type="button"
-            aria-label={t('orientation.horizontal')}
-            aria-pressed={orientation === 'horizontal'}
-            onClick={() => onChangeOrientation('horizontal')}
-          >
-            {t('orientation.horizontalShort')}
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              className="icon-pill"
+              aria-label={t('zoomIn')}
+              onClick={() => zoomTo(scaleRef.current * 1.2)}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className="icon-pill"
+              aria-label={t('zoomOut')}
+              onClick={() => zoomTo(scaleRef.current / 1.2)}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className="icon-pill icon-pill--fit"
+              aria-label={t('fitToScreen')}
+              onClick={() => {
+                const viewport = scrollRef.current
+                const surface = surfaceRef.current
+                if (
+                  !viewport ||
+                  !surface ||
+                  !viewport.clientWidth ||
+                  !viewport.clientHeight
+                )
+                  return
+                const next = Math.max(
+                  0.25,
+                  Math.min(
+                    2,
+                    viewport.clientWidth / layout.width,
+                    viewport.clientHeight / layout.height,
+                  ),
+                )
+                const bounds = viewport.getBoundingClientRect()
+                const surfaceBounds = surface.getBoundingClientRect()
+                pendingScroll.current = {
+                  left:
+                    viewport.scrollLeft +
+                    surfaceBounds.left -
+                    bounds.left -
+                    Math.max(
+                      0,
+                      (viewport.clientWidth - layout.width * next) / 2,
+                    ),
+                  top: viewport.scrollTop + surfaceBounds.top - bounds.top,
+                }
+                if (next === scaleRef.current) {
+                  viewport.scrollLeft = pendingScroll.current.left
+                  viewport.scrollTop = pendingScroll.current.top
+                  pendingScroll.current = null
+                } else {
+                  scaleRef.current = next
+                  onScaleChange(next)
+                }
+              }}
+            >
+              ↔
+            </button>
+            <div
+              className="canvas-controls__orientation"
+              role="group"
+              aria-label={t('orientation.label')}
+            >
+              <button
+                type="button"
+                aria-label={t('orientation.vertical')}
+                aria-pressed={orientation === 'vertical'}
+                onClick={() => onChangeOrientation('vertical')}
+              >
+                {t('orientation.verticalShort')}
+              </button>
+              <button
+                type="button"
+                aria-label={t('orientation.horizontal')}
+                aria-pressed={orientation === 'horizontal'}
+                onClick={() => onChangeOrientation('horizontal')}
+              >
+                {t('orientation.horizontalShort')}
+              </button>
+            </div>
+          </div>,
+          controlsHost,
+        )}
       <div
         className="focused-tree"
         role="region"

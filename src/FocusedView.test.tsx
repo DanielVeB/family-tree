@@ -139,10 +139,14 @@ describe('person-centered view', () => {
       screen.queryByRole('button', { name: 'Person details' }),
     ).not.toBeInTheDocument()
     const tree = screen.getByRole('region', { name: 'Family tree canvas' })
+    const controlsHost = screen
+      .getByRole('group', { name: 'Canvas controls' })
+      .closest('.focused-view__controls-host')
     expect(tree.closest('.focused-view')).not.toBeNull()
     expect(tree).not.toHaveAttribute('tabindex')
     await user.click(info)
     expect(tree.closest('.focused-view')).toHaveAttribute('inert')
+    expect(controlsHost).toHaveAttribute('inert')
     expect(screen.getByLabelText('First name')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(info).toHaveFocus())
@@ -415,6 +419,13 @@ describe('person-centered view', () => {
     await user.click(screen.getByRole('button', { name: 'Create tree' }))
     const tree = screen.getByRole('region', { name: 'Family tree canvas' })
     const surface = tree.querySelector<HTMLElement>('.focused-tree__surface')!
+    const viewport = tree.closest<HTMLElement>('.focused-view')!
+    const controls = screen.getByRole('group', { name: 'Canvas controls' })
+    expect(controls).toHaveClass('canvas-controls')
+    expect(viewport).not.toContainElement(controls)
+    expect(controls.closest('.focused-view-container')).toContainElement(
+      viewport,
+    )
     const originalWidth = parseFloat(tree.style.width)
     await user.click(screen.getByRole('button', { name: 'Zoom out' }))
     expect(parseFloat(tree.style.width)).toBeLessThan(originalWidth)
@@ -444,7 +455,6 @@ describe('person-centered view', () => {
     })
     expect(parseFloat(tree.style.width)).toBeCloseTo(widthBeforePinch / 2)
     fireEvent.touchEnd(surface, { touches: [] })
-    const viewport = tree.closest<HTMLElement>('.focused-view')!
     viewport.scrollLeft = 100
     viewport.scrollTop = 100
     fireEvent.touchStart(surface, {
@@ -457,6 +467,7 @@ describe('person-centered view', () => {
     expect(viewport.scrollTop).toBe(130)
     fireEvent.touchEnd(surface, { touches: [] })
     await user.click(screen.getByRole('button', { name: 'All people' }))
+    expect(screen.queryByRole('group', { name: 'Canvas controls' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Anna' }))
     expect(
       screen.getByRole('region', { name: 'Family tree canvas' }).style.width,
