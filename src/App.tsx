@@ -17,6 +17,7 @@ import TreeView from './components/TreeView'
 import ViewModeSwitch from './components/ViewModeSwitch'
 import TimelineDialog from './timeline/TimelineDialog'
 import CalendarDialog from './calendar/CalendarDialog'
+import WelcomeTree from './components/WelcomeTree'
 import {
   buildExportFilename,
   exportWithFileSystemAccess,
@@ -1462,6 +1463,7 @@ function App() {
 
       {state.tree.nodes.length === 0 ? (
         <main className="empty-state">
+          <WelcomeTree />
           <div className="empty-state__content">
             <h1>{t('welcomeTitle')}</h1>
             <p>{t('welcomeDescription')}</p>

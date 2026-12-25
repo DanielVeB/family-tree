@@ -29,6 +29,23 @@ describe('start tree and add a relative', () => {
     await i18n.changeLanguage('en')
   })
 
+  it('shows a decorative growing tree on the welcome page', () => {
+    const { container } = render(<App />)
+    const illustration = container.querySelector('.welcome-tree')
+
+    expect(illustration).toHaveAttribute('aria-hidden', 'true')
+    expect(illustration?.querySelectorAll('circle')).toHaveLength(13)
+    expect(
+      screen.getByRole('heading', { name: 'Your family story starts here' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Start a new tree' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Import a tree from a file' }),
+    ).toBeInTheDocument()
+  })
+
   it('uses responsive orientation defaults when no saved preference exists', async () => {
     const user = userEvent.setup()
     window.localStorage.removeItem('family-tree-orientation')

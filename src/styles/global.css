@@ -383,15 +383,171 @@ a:focus-visible {
 }
 
 .empty-state {
+  position: relative;
+  isolation: isolate;
   display: grid;
   flex: 1;
   place-items: center;
   padding: 56px 24px max(56px, env(safe-area-inset-bottom));
+  overflow-y: auto;
   text-align: center;
 }
 
 .empty-state__content {
+  position: relative;
+  z-index: 1;
   width: min(100%, 720px);
+}
+
+.welcome-tree {
+  position: absolute;
+  z-index: 0;
+  bottom: 0;
+  left: 50%;
+  display: block;
+  width: min(100vw, 960px);
+  height: auto;
+  color: var(--line);
+  opacity: 0.2;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.welcome-tree__trunk,
+.welcome-tree__branch,
+.welcome-tree__twig {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: welcome-tree-grow 4500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.welcome-tree__branch--left {
+  animation-delay: 1200ms;
+}
+
+.welcome-tree__branch--right {
+  animation-delay: 1800ms;
+}
+
+.welcome-tree__branch--top {
+  animation-delay: 2400ms;
+}
+
+.welcome-tree__twig--left {
+  animation-delay: 2800ms;
+}
+
+.welcome-tree__twig--right {
+  animation-delay: 3200ms;
+}
+
+.welcome-tree__branch--low-left {
+  animation-delay: 800ms;
+}
+
+.welcome-tree__branch--low-right {
+  animation-delay: 1000ms;
+}
+
+.welcome-tree__twig--left-mid {
+  animation-delay: 3500ms;
+}
+
+.welcome-tree__twig--right-mid {
+  animation-delay: 3700ms;
+}
+
+.welcome-tree__twig--top-left {
+  animation-delay: 4000ms;
+}
+
+.welcome-tree__twig--top-right {
+  animation-delay: 4200ms;
+}
+
+.welcome-tree__twig--outer-left {
+  animation-delay: 1400ms;
+}
+
+.welcome-tree__twig--outer-right {
+  animation-delay: 1600ms;
+}
+
+.welcome-tree__buds {
+  color: var(--oak);
+}
+
+.welcome-tree__bud {
+  opacity: 0;
+  transform: scale(0.4);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: welcome-tree-bloom 2100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.welcome-tree__bud--top {
+  animation-delay: 3250ms;
+}
+
+.welcome-tree__bud--left {
+  animation-delay: 3500ms;
+}
+
+.welcome-tree__bud--right {
+  animation-delay: 3800ms;
+}
+
+.welcome-tree__bud--outer-left {
+  animation-delay: 4400ms;
+}
+
+.welcome-tree__bud--outer-right {
+  animation-delay: 4700ms;
+}
+
+.welcome-tree__bud--left-high {
+  animation-delay: 4100ms;
+}
+
+.welcome-tree__bud--left-upper {
+  animation-delay: 4600ms;
+}
+
+.welcome-tree__bud--right-high {
+  animation-delay: 4400ms;
+}
+
+.welcome-tree__bud--right-upper {
+  animation-delay: 4900ms;
+}
+
+.welcome-tree__bud--crown-left {
+  animation-delay: 5400ms;
+}
+
+.welcome-tree__bud--crown-right {
+  animation-delay: 5600ms;
+}
+
+.welcome-tree__bud--low-left {
+  animation-delay: 3500ms;
+}
+
+.welcome-tree__bud--low-right {
+  animation-delay: 3700ms;
+}
+
+@keyframes welcome-tree-grow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes welcome-tree-bloom {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 h1 {
@@ -2279,6 +2435,19 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .welcome-tree__trunk,
+  .welcome-tree__branch,
+  .welcome-tree__twig {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .welcome-tree__bud {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
   .node-action-button,
   .node-move-popover,
   .timeline-dialog__event,
@@ -2304,6 +2473,11 @@ h1 {
 }
 
 @media (min-width: 640px) {
+  .welcome-tree {
+    bottom: 0;
+    width: min(100vw, 960px);
+  }
+
   .empty-state__actions {
     flex-direction: row;
     width: auto;
@@ -2332,6 +2506,13 @@ h1 {
     margin-left: -24px;
     padding-right: 24px;
     padding-left: 24px;
+  }
+}
+
+@media (max-width: 639px) {
+  .welcome-tree {
+    bottom: 0;
+    width: min(125vw, 680px);
   }
 }
 
