@@ -3,6 +3,7 @@ export default function WelcomeTree() {
     <svg
       className="welcome-tree"
       viewBox="0 0 320 400"
+      preserveAspectRatio="xMidYMax meet"
       fill="none"
       aria-hidden="true"
       focusable="false"

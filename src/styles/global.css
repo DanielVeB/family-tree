@@ -386,9 +386,12 @@ a:focus-visible {
   position: relative;
   isolation: isolate;
   display: grid;
-  flex: 1;
-  place-items: center;
-  padding: 56px 24px max(56px, env(safe-area-inset-bottom));
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(56px, 1fr) auto minmax(96px, 1fr);
+  justify-items: center;
+  padding: 0 24px;
+  overflow-x: hidden;
   overflow-y: auto;
   text-align: center;
 }
@@ -396,21 +399,25 @@ a:focus-visible {
 .empty-state__content {
   position: relative;
   z-index: 1;
+  grid-row: 2;
   width: min(100%, 720px);
 }
 
-.welcome-tree {
+.empty-state__art {
   position: absolute;
-  z-index: 0;
+  right: 0;
   bottom: 0;
-  left: 50%;
-  display: block;
   width: min(100vw, 960px);
+  pointer-events: none;
+}
+
+.welcome-tree {
+  display: block;
+  width: 100%;
   height: auto;
   color: var(--line);
   opacity: 0.2;
   pointer-events: none;
-  transform: translateX(-50%);
 }
 
 .welcome-tree__trunk,
@@ -574,6 +581,7 @@ h1 {
   gap: 12px;
   width: min(100%, 320px);
   margin: 32px auto 0;
+  background: var(--cream);
 }
 
 .button {
@@ -2473,13 +2481,9 @@ h1 {
 }
 
 @media (min-width: 640px) {
-  .welcome-tree {
-    bottom: 0;
-    width: min(100vw, 960px);
-  }
-
   .empty-state__actions {
     flex-direction: row;
+    flex-wrap: wrap;
     width: auto;
     justify-content: center;
   }
@@ -2510,8 +2514,7 @@ h1 {
 }
 
 @media (max-width: 639px) {
-  .welcome-tree {
-    bottom: 0;
+  .empty-state__art {
     width: min(125vw, 680px);
   }
 }
@@ -2542,10 +2545,6 @@ h1 {
   h1 {
     font-size: 48px;
     letter-spacing: -1.2px;
-  }
-
-  .empty-state {
-    padding-block: 80px;
   }
 }
 

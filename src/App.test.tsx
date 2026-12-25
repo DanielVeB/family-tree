@@ -34,7 +34,10 @@ describe('start tree and add a relative', () => {
     const illustration = container.querySelector('.welcome-tree')
 
     expect(illustration).toHaveAttribute('aria-hidden', 'true')
+    expect(illustration).toHaveAttribute('preserveAspectRatio', 'xMidYMax meet')
     expect(illustration?.querySelectorAll('circle')).toHaveLength(13)
+    expect(illustration?.closest('.empty-state__art')).toBeInTheDocument()
+    expect(illustration?.closest('.empty-state__content')).toBeNull()
     expect(
       screen.getByRole('heading', { name: 'Your family story starts here' }),
     ).toBeInTheDocument()

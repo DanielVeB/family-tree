@@ -1463,7 +1463,9 @@ function App() {
 
       {state.tree.nodes.length === 0 ? (
         <main className="empty-state">
-          <WelcomeTree />
+          <div className="empty-state__art">
+            <WelcomeTree />
+          </div>
           <div className="empty-state__content">
             <h1>{t('welcomeTitle')}</h1>
             <p>{t('welcomeDescription')}</p>
