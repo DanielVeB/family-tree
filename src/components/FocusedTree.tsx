@@ -386,8 +386,19 @@ export default function FocusedTree({
                       <span className="person-card__dates">{dates}</span>
                     )}
                   </span>
+                  {person.id !== focusedId && (
+                    <span className="focused-tree__connections">
+                      <span aria-hidden="true">+ {count}</span>
+                      <span
+                        className="visually-hidden"
+                        id={`focused-tree-connections-${index}`}
+                      >
+                        {t('focused.connections', { count })}
+                      </span>
+                    </span>
+                  )}
                 </button>
-                {person.id === focusedId ? (
+                {person.id === focusedId && (
                   <div className="person-card__controls">
                     <button
                       type="button"
@@ -398,16 +409,6 @@ export default function FocusedTree({
                     >
                       <span aria-hidden="true">ℹ</span>
                     </button>
-                  </div>
-                ) : (
-                  <div className="focused-tree__connections">
-                    <span aria-hidden="true">+ {count}</span>
-                    <span
-                      className="visually-hidden"
-                      id={`focused-tree-connections-${index}`}
-                    >
-                      {t('focused.connections', { count })}
-                    </span>
                   </div>
                 )}
               </div>

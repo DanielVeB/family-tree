@@ -224,7 +224,28 @@ describe('person-centered view', () => {
     await user.click(screen.getByRole('button', { name: 'Add child' }))
     await user.type(screen.getByLabelText('First name'), 'Mia')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await user.click(screen.getByRole('button', { name: 'Anna' }))
+    const anna = screen.getByRole('button', { name: 'Anna' })
+    expect(anna).toHaveAccessibleDescription('1 connection')
+    await user.click(within(anna).getByText('+ 1'))
+    expect(screen.getByRole('button', { name: 'Anna' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByLabelText('First name')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByRole('button', { name: 'Mia' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mia' })).toHaveFocus(),
+    )
+    screen.getByRole('button', { name: 'Anna' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Anna' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await user.click(personInfo('Anna'))
     expect(screen.getByLabelText('First name')).toHaveValue('Anna')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
