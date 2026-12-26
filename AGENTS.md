@@ -7,7 +7,7 @@ Instructions for AI coding agents working on this project. Read this file and `D
 A simple, modern family tree web app that runs in every modern browser, on both mobile and desktop.
 
 - Users **import a JSON file** with their family data, edit the tree in the app (add and delete people and relationships), and **export a new JSON file**.
-- The app is **fully client-side**. There is no backend, no database, no accounts, and no network calls with user data.
+- The app is **fully client-side**. There is no backend or database. The user can authorize Google Drive to open and save a tree and to load linked photos.
 - Supports **two languages: English (EN) and Polish (PL)**, switchable at runtime.
 - Hosted for free on **GitHub Pages** from a public repository.
 - Keep everything simple. Prefer fewer features, fewer dependencies, and less code.
@@ -15,7 +15,7 @@ A simple, modern family tree web app that runs in every modern browser, on both 
 ## 2. Non-Negotiable Rules
 
 1. **No sensitive or real family data in the repository, ever.** This includes code, tests, fixtures, screenshots, docs, commit messages, and issues. Use only clearly fake sample data (for example "Jan Przykładowy", "Anna Testowa").
-2. **User data never leaves the browser.** No analytics, no telemetry, no error-reporting services, no third-party scripts, no CDN-loaded fonts or libraries at runtime. Bundle everything.
+2. **User data stays in the browser except for explicitly chosen Google Drive features.** User-authorized Drive requests may read or save the tree and read or upload photos to the chosen folder. No analytics, telemetry, error-reporting services, third-party scripts, CDN-loaded fonts or libraries at runtime. Bundle everything.
 3. **No backend and no server-side code.** The build output must be plain static files.
 4. **Do not add dependencies casually.** Justify each new dependency in the PR or commit message. Prefer the platform (browser APIs) over libraries.
 5. **Follow `DESIGN.md` for all styling.** Do not invent new colors, fonts, shadows, or radii.
@@ -69,6 +69,8 @@ interface PersonData {
   gender?: "female" | "male";
   dateOfBirth?: PartialDate;
   dateOfDeath?: PartialDate;
+  profilePhoto?: string;
+  birthPhotos?: string[];
   [key: string]: unknown;
 }
 
@@ -77,13 +79,25 @@ interface TreeEdge {
   to: string;
   type: "child" | "sibling" | "marriage";
   dateOfMarriage?: PartialDate;
+  photos?: string[]; // marriage only, up to three relative Drive paths
 }
 
 interface FamilyTree {
-  version: 1;
+  version: 1 | 2;
   nodes: PersonNode[];
   edges: TreeEdge[];
+  photoFolderId?: string;
+  memories?: Memory[];
   [key: string]: unknown;
+}
+
+interface Memory {
+  id: string;
+  title: string;
+  date: PartialDate;
+  personIds: string[];
+  notes?: string;
+  photos?: string[];
 }
 ```
 
@@ -106,6 +120,9 @@ Rules:
 - Layout reads stored layer/order and must not rewrite them. Movement operations are pure model functions and preserve unrelated parts.
 - `getDisplayName(person)` is the single helper for building a person's displayed name.
 - Always include `version`. When the schema changes, add a migration function from the previous version.
+- Version 2 supports one `data.profilePhoto`, up to three `data.birthPhotos`, up to three photos on a marriage edge, and shared memories with up to three photos. Paths are relative to the tree's Google Drive photo folder. Version 1 trees are upgraded on the first photo or memory edit; legacy fields that conflict with these reserved names must not be overwritten.
+- Photos and memories are displayed only when the tree is opened from a Google Drive folder; local and direct Drive JSON imports retain them without displaying them. That folder contains at most one JSON tree file; an empty folder gets a new tree, while multiple JSON files produce an error. Users can upload photos directly into the folder without overwriting existing files.
+- Deleting a person removes them from shared memories and removes memories with no remaining people; undo restores them. Photo references never delete Drive files.
 
 Relationship helpers in `src/model/` define:
 - Parents: people with a `child` edge pointing to the person.
@@ -146,8 +163,9 @@ In scope:
 12. **PWA:** installable and works offline after the first load.
 13. **Language switcher:** English and Polish, with automatic first-visit detection and a persistent manual choice (see section 7a).
 14. **Wedding date:** an optional partial date on a marriage connection, editable from either partner's person details.
+15. **Photos and memories:** folder-backed profile, birth, wedding, and custom-memory photos, including user-initiated uploads to Google Drive.
 
-Out of scope for v1 (do not build unless asked): accounts, cloud sync, collaboration, photo upload, GEDCOM import/export, printing/PDF, search across huge trees, languages other than English and Polish, dark mode.
+Out of scope for v1 (do not build unless asked): accounts, cloud sync, collaboration, GEDCOM import/export, printing/PDF, search across huge trees, languages other than English and Polish, dark mode.
 
 ## 7. Import/Export Requirements
 
@@ -240,7 +258,7 @@ Principles:
 - Only fake data in `src/sample/` and in tests. Mark sample files clearly (for example a `"_note": "Fictional sample data"` field).
 - Do not commit screenshots containing real names.
 - No secrets exist in this project. If something looks like one, remove it.
-- `README.md` must state: "Your data stays in your browser. Nothing is uploaded. Export your file regularly, because browser storage can be cleared."
+- `README.md` must explain that data stays in the browser except when the user explicitly chooses Google Drive features, and recommend regular exports because browser storage can be cleared.
 
 ## 11. Testing Requirements
 
@@ -285,4 +303,4 @@ Principles:
 
 - Choose the simpler option.
 - Do not expand scope. If a feature is not listed in section 6, ask before building it.
-- Never add network requests that send user data anywhere.
+- Never add network requests that send user data anywhere except the explicitly authorized Google Drive features.

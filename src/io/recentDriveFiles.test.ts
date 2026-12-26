@@ -71,4 +71,14 @@ describe('recent Drive files', () => {
     })
     expect(saveRecentDriveFile(file('one'))).toBe(false)
   })
+
+  it('remembers a Drive folder link', () => {
+    const folder = {
+      fileId: 'fictional-folder',
+      fileName: 'Fictional folder',
+      link: 'https://drive.google.com/drive/folders/fictional-folder',
+    }
+    expect(saveRecentDriveFile(folder)).toBe(true)
+    expect(loadRecentDriveFiles().files).toEqual([folder])
+  })
 })

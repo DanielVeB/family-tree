@@ -17,6 +17,7 @@ export class GoogleDriveError extends Error {
       | 'networkError'
       | 'invalidJson'
       | 'invalidSchema'
+      | 'migrationConflict'
       | 'unknown',
   ) {
     super(code)
@@ -89,7 +90,11 @@ export async function loadTreeFromGoogleDriveLink(
   const parsed = parseTreeFileDetailed(text)
   if (!parsed.ok) {
     throw new GoogleDriveError(
-      parsed.reason === 'invalidJson' ? 'invalidJson' : 'invalidSchema',
+      parsed.reason === 'invalidJson'
+        ? 'invalidJson'
+        : parsed.reason === 'migrationConflict'
+          ? 'migrationConflict'
+          : 'invalidSchema',
     )
   }
 

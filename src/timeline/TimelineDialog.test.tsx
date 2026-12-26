@@ -7,12 +7,13 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nextProvider } from 'react-i18next'
 import TimelineDialog from './TimelineDialog'
-import type { FamilyTree } from '../model/tree'
+import { createEmptyTree, type FamilyTree } from '../model/tree'
 import i18n from '../i18n'
 
 const tree: FamilyTree = {
-  version: 1,
+  ...createEmptyTree(),
   nodes: [
     {
       id: 'a',
@@ -39,6 +40,31 @@ afterEach(() => {
 })
 
 describe('TimelineDialog', () => {
+  it('hides memories and photo controls when the source is not a folder', () => {
+    const treeWithMemories: FamilyTree = {
+      ...tree,
+      nodes: tree.nodes.map((node) =>
+        node.id === 'a'
+          ? { ...node, data: { ...node.data, birthPhotos: ['birth.jpg'] } }
+          : node,
+      ),
+      memories: [
+        { id: 'm', title: 'Fictional memory', date: '1990', personIds: ['a'] },
+      ],
+    }
+    render(
+      <TimelineDialog
+        tree={treeWithMemories}
+        onClose={vi.fn()}
+        showMemories={false}
+      />,
+    )
+    expect(screen.getByText('Birth of Anna')).toBeInTheDocument()
+    expect(screen.queryByText('Fictional memory')).not.toBeInTheDocument()
+    expect(screen.queryByText('Photo unavailable')).not.toBeInTheDocument()
+    expect(screen.getByText('1 of 2')).toBeInTheDocument()
+  })
+
   it('starts paused, navigates with buttons and arrow keys, and restores focus on close', async () => {
     const opener = document.createElement('button')
     document.body.append(opener)
@@ -244,5 +270,52 @@ describe('TimelineDialog', () => {
       expect(event).toHaveClass('timeline-dialog__event--entering')
       expect(event).toHaveClass('timeline-dialog__event--intent-next')
     })
+  })
+
+  it('shows custom memory titles, associated people, notes, and photos', async () => {
+    const memoryTree: FamilyTree = {
+      ...tree,
+      memories: [
+        {
+          id: 'memory-1',
+          title: 'Family visit',
+          date: '1990',
+          notes: 'A day together',
+          personIds: ['a', 'b'],
+          photos: ['memories/visit.jpg'],
+        },
+      ],
+      nodes: tree.nodes.map((person) => ({
+        ...person,
+        data: {
+          ...person.data,
+          dateOfBirth: undefined,
+          dateOfDeath: undefined,
+        },
+      })),
+    }
+    const translations = {
+      'timeline.memory.people': 'With {{people}}',
+      'timeline.memory.notes': 'Notes: {{notes}}',
+      'timeline.event.memory': '{{title}} with {{people}}',
+    }
+    const testI18n = i18n.cloneInstance({
+      lng: 'en',
+      forkResourceStore: true,
+    })
+    Object.entries(translations).forEach(([key, value]) => {
+      testI18n.addResource('en', 'translation', key, value)
+    })
+    render(
+      <I18nextProvider i18n={testI18n}>
+        <TimelineDialog tree={memoryTree} onClose={vi.fn()} />
+      </I18nextProvider>,
+    )
+
+    expect(screen.getByText('Family visit')).toBeInTheDocument()
+    expect(screen.getByText('With Anna and Jan')).toBeInTheDocument()
+    expect(screen.getByText('Notes: A day together')).toBeInTheDocument()
+    expect(screen.getByText('1990')).toBeInTheDocument()
+    expect(document.querySelectorAll('.photos-gallery__item')).toHaveLength(1)
   })
 })

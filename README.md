@@ -1,10 +1,10 @@
 # Family Tree
 
-A private, client-side family tree app. Family data stays in your browser unless you explicitly open or save a file through Google Drive.
+A private, client-side family tree app. Family data stays in your browser unless you explicitly use Google Drive to open or save a tree or use photos.
 
-**Privacy:** Your data stays in your browser. Nothing is uploaded unless you choose the Google Drive link feature. Export your file regularly, because browser storage can be cleared.
+**Privacy:** Your data stays in your browser unless you choose a Google Drive feature. Drive photo loading sends folder identifiers and relative file names to Google; photos you choose to upload are sent to your Drive folder. Export your file regularly, because browser storage can be cleared.
 
-**Prywatność:** Twoje dane pozostają w przeglądarce. Nic nie jest przesyłane. Regularnie eksportuj plik, ponieważ pamięć przeglądarki może zostać wyczyszczona.
+**Prywatność:** Twoje dane pozostają w przeglądarce, chyba że wybierzesz funkcję Google Drive. Wczytywanie zdjęć wysyła identyfikatory folderów i względne nazwy plików do Google; wybrane zdjęcia są przesyłane do folderu Drive. Regularnie eksportuj plik, ponieważ pamięć przeglądarki może zostać wyczyszczona.
 
 Exported files contain personal data. Store them securely and share them only with people you trust. See the [JSON file format guide](docs/file-format.md) for the file structure and relationship rules.
 
@@ -35,6 +35,27 @@ choice is remembered in this browser.
 Open **Timeline** to play dated family events, and adjust playback speed from
 0.5 to 5 seconds per slide.
 
+To use photos and memories, open the tree using a Google Drive folder link.
+The folder must contain at most one JSON file: if there is none, the app
+creates an empty tree there; if there are several, leave only one. Other files
+and subfolders are ignored. Share the folder with everyone who should see it.
+In a person's details, open **Photos and memories** and upload an image or enter
+a path relative to the folder. Uploaded photos are saved to the folder
+immediately and remain there if the editor is cancelled. A person can have one
+profile photo and up to three birth photos; each wedding and custom memory can
+have up to three photos. Custom memories can include notes and several people,
+and appear once in the timeline. Uploads accept JPEG, PNG, GIF, or WebP images
+up to 20 MB each. People with view-only access can see memories and photos but
+cannot upload or save changes. The existing Google sign-in requests full
+Drive access; the app uses it for the Drive features you choose.
+
+Your exported JSON contains photo paths, not the photo files. Memories and
+photos are hidden when a local JSON file or a direct Drive JSON link is opened,
+but their data is preserved. Each viewer needs their own Drive access, and
+photos are unavailable offline. Renaming or moving photos can break their
+paths; duplicate names in a folder can make a path ambiguous. Removing a
+reference or memory does not delete the original photos from Drive.
+
 Open **Calendar** beside Timeline on desktop, or from the header menu on mobile,
 to browse birth, death, and wedding anniversaries by month. Select a day to see
 its events, and find upcoming events within 30 days and recent events from the
@@ -63,8 +84,8 @@ npm install
 npm run dev
 ```
 
-To enable Google Drive link open/save, set `VITE_GOOGLE_DRIVE_CLIENT_ID` in
-your local environment before running the app.
+To enable Google Drive tree access and linked photos, set
+`VITE_GOOGLE_DRIVE_CLIENT_ID` in your local environment before running the app.
 
 ## Test and build
 

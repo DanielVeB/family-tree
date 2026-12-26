@@ -11,10 +11,14 @@ export type ToastMessage =
   | { kind: 'import-success'; count: number }
   | { kind: 'drive-recent-save-error'; count: number }
   | { kind: 'import-error' }
+  | { kind: 'migration-conflict' }
   | { kind: 'drive-link-error' }
   | { kind: 'drive-open-access-error' }
   | { kind: 'drive-open-json-error' }
   | { kind: 'drive-open-schema-error' }
+  | { kind: 'drive-folder-multiple' }
+  | { kind: 'drive-folder-changed' }
+  | { kind: 'drive-folder-create-error' }
   | { kind: 'drive-open-error' }
   | { kind: 'drive-sign-in-failed' }
   | { kind: 'drive-read-only' }
@@ -52,6 +56,8 @@ export default function Toast({ message, onClose, onUndo }: ToastProps) {
         <p>
           {t(message.kind === 'import-error' ? 'importError' : 'exportError')}
         </p>
+      ) : message.kind === 'migration-conflict' ? (
+        <p>{t('importMigrationConflict')}</p>
       ) : message.kind === 'drive-link-error' ? (
         <p>{t('driveLink.errorInvalid')}</p>
       ) : message.kind === 'drive-open-access-error' ? (
@@ -60,6 +66,12 @@ export default function Toast({ message, onClose, onUndo }: ToastProps) {
         <p>{t('driveLink.errorJson')}</p>
       ) : message.kind === 'drive-open-schema-error' ? (
         <p>{t('driveLink.errorSchema')}</p>
+      ) : message.kind === 'drive-folder-multiple' ? (
+        <p>{t('driveLink.folderMultiple')}</p>
+      ) : message.kind === 'drive-folder-changed' ? (
+        <p>{t('driveLink.folderChanged')}</p>
+      ) : message.kind === 'drive-folder-create-error' ? (
+        <p>{t('driveLink.folderCreateError')}</p>
       ) : message.kind === 'drive-open-error' ? (
         <p>{t('driveLink.errorGeneric')}</p>
       ) : message.kind === 'drive-sign-in-failed' ? (

@@ -1113,6 +1113,13 @@ h1 {
   background: var(--tint-faint);
   color: var(--muted);
   font-size: 14px;
+  overflow: hidden;
+}
+
+.person-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .person-card__name {
@@ -2142,6 +2149,149 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.photos-gallery {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 8px;
+}
+
+.photos-gallery__items {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 8px;
+}
+
+.photos-gallery__item {
+  display: grid;
+  min-width: 0;
+  min-height: 120px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--tint-faint);
+  color: var(--muted);
+}
+
+.photos-gallery__item img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+
+.photos-dialog {
+  width: min(100%, 640px);
+  max-height: calc(
+    100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.photos-dialog h2,
+.photos-dialog h3 {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.photos-dialog h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.9px;
+}
+
+.photos-dialog h3,
+.photos-dialog h4 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.photos-person-option {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.photos-person-option input {
+  width: 20px;
+  height: 20px;
+}
+
+.photos-memories ul {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.photos-memories li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.photos-memories li > span {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.photos-delete-confirm {
+  position: fixed;
+  z-index: 31;
+  top: 50%;
+  left: 50%;
+  width: min(calc(100% - 48px), 480px);
+  max-height: calc(100dvh - 48px);
+  padding: 24px;
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--cream);
+}
+
+.photos-dialog label {
+  overflow-wrap: anywhere;
+}
+
+.photos-dialog fieldset {
+  min-width: 0;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.photos-dialog section {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.photos-dialog textarea,
+.photos-dialog select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--cream);
+  color: var(--oak);
+  font: inherit;
+}
+
+.photos-dialog textarea:focus-visible,
+.photos-dialog select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 .timeline-dialog__marker {
   display: grid;
   width: 52px;
@@ -2645,6 +2795,11 @@ h1 {
 }
 
 @media (max-width: 639px) {
+  .photos-dialog {
+    align-self: end;
+    padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+  }
+
   .top-bar__navigation {
     gap: 4px;
   }

@@ -10,6 +10,9 @@ import {
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import i18n from './i18n'
+import * as googleDrive from './io/googleDrive'
+import * as googleDriveAuth from './io/googleDriveAuth'
+import * as googleDriveFolder from './io/googleDriveFolder'
 
 describe('person details', () => {
   beforeEach(async () => {
@@ -37,6 +40,56 @@ describe('person details', () => {
     await openDetails(user, 'Anna')
   }
 
+  async function openFolderTree(user: ReturnType<typeof userEvent.setup>) {
+    vi.spyOn(googleDriveAuth, 'signInToGoogleDrive').mockResolvedValue({
+      accessToken: 'fictional-token',
+      expiresAt: Date.now() + 60_000,
+    })
+    vi.spyOn(googleDriveFolder, 'inspectGoogleDriveFolder').mockResolvedValue({
+      folderId: 'fictional-folder',
+      folderName: 'Fictional folder',
+      canAddChildren: true,
+      treeFile: {
+        id: 'fictional-tree',
+        name: 'tree.json',
+        mimeType: 'application/json',
+        canEdit: true,
+        link: 'https://drive.google.com/file/d/fictional-tree/view',
+      },
+    })
+    vi.spyOn(googleDrive, 'loadTreeFromGoogleDriveLink').mockResolvedValue({
+      source: {
+        fileId: 'fictional-tree',
+        fileName: 'tree.json',
+        canEdit: true,
+      },
+      tree: {
+        version: 1,
+        nodes: [
+          {
+            id: 'fictional-person',
+            data: { firstName: 'Anna' },
+            metaData: { layer: 0, order: 0 },
+          },
+        ],
+        edges: [],
+      },
+    })
+    render(<App />)
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Open a tree from a Google Drive link',
+      }),
+    )
+    await user.type(
+      screen.getByLabelText('Google Drive file or folder link'),
+      'https://drive.google.com/drive/folders/fictional-folder',
+    )
+    await user.click(screen.getByRole('button', { name: 'Open link' }))
+    await screen.findByRole('button', { name: 'Anna' })
+    await openDetails(user, 'Anna')
+  }
+
   async function openDetails(
     user: ReturnType<typeof userEvent.setup>,
     name: string,
@@ -49,6 +102,57 @@ describe('person details', () => {
     if (!info) throw new Error('Missing person info action')
     await user.click(info)
   }
+
+  it('adds a memory from person details and displays it in the timeline', async () => {
+    const user = userEvent.setup()
+    await openFolderTree(user)
+    await user.click(
+      screen.getByRole('button', { name: 'Photos and memories' }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Photos and memories' })
+    await user.click(within(dialog).getByRole('button', { name: 'Add memory' }))
+    await user.type(within(dialog).getByLabelText('Title'), 'Fictional journey')
+    await user.type(within(dialog).getByLabelText('Date'), '2001-06')
+    await user.type(within(dialog).getByLabelText('Notes'), 'A fictional note')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save memory' }),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Timeline' }))
+    const timeline = screen.getByRole('dialog', { name: 'Family timeline' })
+    expect(within(timeline).getByText('Fictional journey')).toBeInTheDocument()
+    expect(within(timeline).getByText(/A fictional note/)).toBeInTheDocument()
+    expect(within(timeline).getByText(/People: Anna/)).toBeInTheDocument()
+  })
+
+  it('restores a deleted person and their memories with undo', async () => {
+    const user = userEvent.setup()
+    await openFolderTree(user)
+    await user.click(
+      screen.getByRole('button', { name: 'Photos and memories' }),
+    )
+    const photos = screen.getByRole('dialog', { name: 'Photos and memories' })
+    await user.click(within(photos).getByRole('button', { name: 'Add memory' }))
+    await user.type(within(photos).getByLabelText('Title'), 'Fictional journey')
+    await user.type(within(photos).getByLabelText('Date'), '2001')
+    await user.click(
+      within(photos).getByRole('button', { name: 'Save memory' }),
+    )
+    await user.click(within(photos).getByRole('button', { name: 'Close' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    const confirmation = screen.getByRole('alertdialog', {
+      name: 'Delete Anna?',
+    })
+    expect(
+      within(confirmation).getByText(/removed from shared memories/),
+    ).toBeInTheDocument()
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Delete' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await user.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(screen.getByText('Fictional journey')).toBeInTheDocument()
+  })
 
   it('reveals an optional death date and preserves full dates until cleared', async () => {
     const user = userEvent.setup()
@@ -69,8 +173,12 @@ describe('person details', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByText('1980 – 2020')).toBeInTheDocument()
     await openDetails(user, 'Anna')
-    const savedBirth = within(screen.getByRole('group', { name: 'Date of birth' }))
-    const savedDeath = within(screen.getByRole('group', { name: 'Date of death' }))
+    const savedBirth = within(
+      screen.getByRole('group', { name: 'Date of birth' }),
+    )
+    const savedDeath = within(
+      screen.getByRole('group', { name: 'Date of death' }),
+    )
     expect(savedBirth.getByLabelText('Day')).toHaveValue('21')
     expect(savedBirth.getByLabelText('Month')).toHaveValue('05')
     expect(savedBirth.getByLabelText('Year')).toHaveValue('1980')
@@ -109,22 +217,42 @@ describe('person details', () => {
     [360, false],
     [1024, true],
   ])('focuses details appropriately at %ipx', async (width, focusName) => {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width })
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: width,
+    })
     const user = userEvent.setup()
     await createAndOpen(user)
     await waitFor(() =>
-      expect(focusName ? screen.getByLabelText('First name') : screen.getByRole('complementary', { name: 'Anna' })).toHaveFocus(),
+      expect(
+        focusName
+          ? screen.getByLabelText('First name')
+          : screen.getByRole('complementary', { name: 'Anna' }),
+      ).toHaveFocus(),
     )
   })
 
   it('rejects a death date before the birth date', async () => {
     const user = userEvent.setup()
     await createAndOpen(user)
-    await user.type(within(screen.getByRole('group', { name: 'Date of birth' })).getByLabelText('Year'), '1980')
+    await user.type(
+      within(
+        screen.getByRole('group', { name: 'Date of birth' }),
+      ).getByLabelText('Year'),
+      '1980',
+    )
     await user.click(screen.getByRole('button', { name: 'Add death date' }))
-    await user.type(within(screen.getByRole('group', { name: 'Date of death' })).getByLabelText('Year'), '1970')
+    await user.type(
+      within(
+        screen.getByRole('group', { name: 'Date of death' }),
+      ).getByLabelText('Year'),
+      '1970',
+    )
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('alert')).toHaveTextContent("The date of death can't be before the date of birth.")
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "The date of death can't be before the date of birth.",
+    )
   })
 
   it.each([
@@ -297,7 +425,11 @@ describe('person details', () => {
       },
     )
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('button', { name: 'Wedding date with Jan: Jun 23, 2000' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', {
+        name: 'Wedding date with Jan: Jun 23, 2000',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('opens the chosen partner directly and keeps unfinished person edits', async () => {
@@ -306,9 +438,21 @@ describe('person details', () => {
     const tree = JSON.stringify({
       version: 1,
       nodes: [
-        { id: 'one', data: { firstName: 'Anna' }, metaData: { layer: 0, order: 0 } },
-        { id: 'two', data: { firstName: 'Jan' }, metaData: { layer: 0, order: 1 } },
-        { id: 'three', data: { firstName: 'Ola' }, metaData: { layer: 0, order: 2 } },
+        {
+          id: 'one',
+          data: { firstName: 'Anna' },
+          metaData: { layer: 0, order: 0 },
+        },
+        {
+          id: 'two',
+          data: { firstName: 'Jan' },
+          metaData: { layer: 0, order: 1 },
+        },
+        {
+          id: 'three',
+          data: { firstName: 'Ola' },
+          metaData: { layer: 0, order: 2 },
+        },
       ],
       edges: [
         { from: 'one', to: 'two', type: 'marriage', dateOfMarriage: '2000' },
@@ -323,22 +467,40 @@ describe('person details', () => {
     await screen.findByRole('button', { name: 'Anna' })
     await openDetails(user, 'Anna')
     await user.type(screen.getByLabelText('Last name'), 'Testowa')
-    const janButton = screen.getByRole('button', { name: 'Wedding date with Jan: 2000' })
-    const olaButton = screen.getByRole('button', { name: 'Wedding date with Ola: Not set' })
+    const janButton = screen.getByRole('button', {
+      name: 'Wedding date with Jan: 2000',
+    })
+    const olaButton = screen.getByRole('button', {
+      name: 'Wedding date with Ola: Not set',
+    })
     expect(janButton.closest('li')).toHaveTextContent('Jan')
     expect(olaButton.closest('li')).toHaveTextContent('Ola')
     expect(screen.queryByRole('button', { name: 'Wedding dates' })).toBeNull()
     await user.click(olaButton)
-    expect(screen.getByRole('heading', { name: 'Wedding date with Ola' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Wedding date with Ola' }),
+    ).toBeInTheDocument()
     await user.type(document.getElementById('wedding-date-year')!, '2010')
     await user.keyboard('{Escape}')
     expect(screen.getByLabelText('Last name')).toHaveValue('Testowa')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Wedding date with Ola: Not set' })).toHaveFocus())
-    await user.click(screen.getByRole('button', { name: 'Wedding date with Ola: Not set' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Wedding date with Ola: Not set' }),
+      ).toHaveFocus(),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Wedding date with Ola: Not set' }),
+    )
     await user.type(document.getElementById('wedding-date-year')!, '2011')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByLabelText('Last name')).toHaveValue('Testowa')
-    expect(screen.getByRole('button', { name: 'Wedding date with Jan: 2000' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Wedding date with Ola: 2011' })).toHaveFocus())
+    expect(
+      screen.getByRole('button', { name: 'Wedding date with Jan: 2000' }),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Wedding date with Ola: 2011' }),
+      ).toHaveFocus(),
+    )
   })
 })

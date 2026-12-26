@@ -19,7 +19,10 @@ or confirm the export target.
 
 ## Fields
 
-- `version` is the format version. The current version is `1`.
+- `version` is the format version. New trees use version `2`. Version 1 trees
+  retain their version until the first photo or memory change, when they are
+  migrated to version 2. A version 1 tree with fields that conflict with the
+  new photo or memory fields cannot be converted safely and is not imported.
 - `metaData.saveHistory` is optional. When present, it is an array where each
   entry includes `savedAt` (ISO timestamp) and `target` (`googleDrive` or
   `localExport`). The app appends one entry on every successful save.
@@ -39,6 +42,24 @@ or confirm the export target.
   when unset and is not allowed on other edge types.
 - Unknown fields on the tree, nodes, data, and edges are retained where
   supported.
+
+## Drive photos and memories
+
+The linked Google Drive folder containing the tree JSON is the photo
+folder. Older files may contain `photoFolderId`, which is preserved but does
+not override the current source folder. `data.profilePhoto` and
+`data.birthPhotos` contain a person's profile
+path and birth photo paths; marriage edges use `photos`. The optional top-level
+`memories` array contains objects with `id`, `title`, `date`, `personIds`, and
+optional `notes` and `photos`. Photo paths are relative to the folder and can
+include nested folders, for example
+`birthdays/photo.jpg`; they are not web URLs or file contents. A person may
+have one profile photo and up to three birth photos. A marriage may have up to
+three photos. Custom memories have a title, a partial date, optional notes, one
+or more person IDs, and up to three photos. Each shared memory is stored once.
+The photo files remain in Drive and are not included in exported JSON. When a
+local or direct-Drive JSON file is opened, photo and memory fields are
+preserved but hidden.
 
 When importing and exporting a file, the app preserves unknown fields so that
 data from a newer format can survive a round trip through this version.

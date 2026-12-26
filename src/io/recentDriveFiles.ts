@@ -1,4 +1,5 @@
 import { parseGoogleDriveFileId } from './googleDrive'
+import { parseGoogleDriveFolderId } from './googleDrivePhotos'
 
 export interface RecentDriveFile {
   fileId: string
@@ -17,7 +18,8 @@ function isRecentDriveFile(value: unknown): value is RecentDriveFile {
     typeof entry.fileName === 'string' &&
     entry.fileName.trim().length > 0 &&
     typeof entry.link === 'string' &&
-    parseGoogleDriveFileId(entry.link) === entry.fileId
+    (parseGoogleDriveFileId(entry.link) === entry.fileId ||
+      parseGoogleDriveFolderId(entry.link) === entry.fileId)
   )
 }
 

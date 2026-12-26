@@ -63,11 +63,16 @@ describe('recent Drive file selection', () => {
       <DriveLinkDialog busy={false} onOpen={() => {}} onCancel={() => {}} />,
     )
     expect(screen.getByRole('dialog')).toHaveFocus()
-    expect(screen.getByLabelText('Google Drive file link')).not.toHaveFocus()
+    expect(
+      screen.getByLabelText('Google Drive file or folder link'),
+    ).not.toHaveFocus()
   })
 
   it('avoids focusing the input on a wide touch device', () => {
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true })),
+    )
     render(
       <DriveLinkDialog busy={false} onOpen={() => {}} onCancel={() => {}} />,
     )
@@ -78,7 +83,64 @@ describe('recent Drive file selection', () => {
     render(
       <DriveLinkDialog busy={false} onOpen={() => {}} onCancel={() => {}} />,
     )
-    expect(screen.getByLabelText('Google Drive file link')).toHaveFocus()
+    expect(
+      screen.getByLabelText('Google Drive file or folder link'),
+    ).toHaveFocus()
+  })
+
+  it('hides stored memories when opening a direct JSON file link', async () => {
+    const user = userEvent.setup()
+    const open = mockDrive()
+    open.mockResolvedValue({
+      source: { fileId: entry.fileId, fileName: entry.fileName, canEdit: true },
+      tree: {
+        version: 2,
+        photoFolderId: 'old-folder',
+        nodes: [
+          {
+            id: 'a',
+            data: {
+              firstName: 'Anna',
+              dateOfBirth: '1980',
+              profilePhoto: 'profile.jpg',
+            },
+            metaData: { layer: 0, order: 0 },
+          },
+        ],
+        edges: [],
+        memories: [
+          {
+            id: 'm',
+            title: 'Fictional memory',
+            date: '1990',
+            personIds: ['a'],
+          },
+        ],
+      },
+    })
+    render(<App />)
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Open a tree from a Google Drive link',
+      }),
+    )
+    await user.type(
+      screen.getByLabelText('Google Drive file or folder link'),
+      link,
+    )
+    await user.click(screen.getByRole('button', { name: 'Open link' }))
+    const person = await screen.findByRole('button', { name: 'Anna' })
+    await user.click(person)
+    const info = person
+      .closest('.person-card')
+      ?.querySelector<HTMLButtonElement>('.person-card__control--info')
+    if (!info) throw new Error('Missing person info action')
+    await user.click(info)
+    expect(
+      screen.queryByRole('button', { name: 'Photos and memories' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(screen.queryByText('Fictional memory')).not.toBeInTheDocument()
   })
 
   it('saves a successfully opened link and reopens it after remount', async () => {
@@ -90,7 +152,10 @@ describe('recent Drive file selection', () => {
         name: 'Open a tree from a Google Drive link',
       }),
     )
-    await user.type(screen.getByLabelText('Google Drive file link'), link)
+    await user.type(
+      screen.getByLabelText('Google Drive file or folder link'),
+      link,
+    )
     await user.click(screen.getByRole('button', { name: 'Open link' }))
     await screen.findByRole('button', { name: 'Łucja Żółć' })
     expect(loadRecentDriveFiles().files).toEqual([entry])
@@ -122,7 +187,10 @@ describe('recent Drive file selection', () => {
         name: 'Open a tree from a Google Drive link',
       }),
     )
-    await user.type(screen.getByLabelText('Google Drive file link'), link)
+    await user.type(
+      screen.getByLabelText('Google Drive file or folder link'),
+      link,
+    )
     await user.click(screen.getByRole('button', { name: 'Open link' }))
     await screen.findByText('That JSON file is not a valid family tree.')
     expect(loadRecentDriveFiles().files).toEqual([])
@@ -135,8 +203,13 @@ describe('recent Drive file selection', () => {
       within(confirmation).getByRole('button', { name: 'Cancel' }),
     )
     expect(loadRecentDriveFiles().files).toEqual([])
-    await user.type(screen.getByLabelText('Google Drive file link'), link)
-    expect(screen.getByLabelText('Google Drive file link')).toHaveValue(link)
+    await user.type(
+      screen.getByLabelText('Google Drive file or folder link'),
+      link,
+    )
+    expect(
+      screen.getByLabelText('Google Drive file or folder link'),
+    ).toHaveValue(link)
     await user.click(screen.getByRole('button', { name: 'Open link' }))
     await user.click(
       within(
@@ -196,7 +269,7 @@ describe('recent Drive file selection', () => {
     )
     await user.click(screen.getByRole('button', { name: entry.fileName }))
     await screen.findByText(
-      'That Drive file could not be opened. Check access and try again.',
+      'That Drive file or folder could not be opened. Check access and try again.',
     )
     expect(loadRecentDriveFiles().files).toEqual([entry])
   })
@@ -212,7 +285,9 @@ describe('recent Drive file selection', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       'Ostatnie pliki Drive są niedostępne w tej przeglądarce.',
     )
-    expect(screen.getByLabelText('Link do pliku Google Drive')).toBeEnabled()
+    expect(
+      screen.getByLabelText('Link do pliku lub folderu Google Drive'),
+    ).toBeEnabled()
   })
 
   it('opens the tree but warns when storing history fails', async () => {
@@ -224,7 +299,10 @@ describe('recent Drive file selection', () => {
         name: 'Open a tree from a Google Drive link',
       }),
     )
-    await user.type(screen.getByLabelText('Google Drive file link'), link)
+    await user.type(
+      screen.getByLabelText('Google Drive file or folder link'),
+      link,
+    )
     vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
       throw new DOMException('Storage full', 'QuotaExceededError')
     })

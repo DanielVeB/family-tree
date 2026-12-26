@@ -5,11 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { DEATH_SYMBOL } from '../components/dateSymbols'
 import { formatPartialDate } from '../model/dates'
 import type { FamilyTree } from '../model/tree'
+import { PhotoGallery } from '../photos/PhotoGallery'
 import { getTimelineEvents, type TimelineEvent } from './timeline'
 
 interface TimelineDialogProps {
   tree: FamilyTree
   onClose: () => void
+  showMemories?: boolean
 }
 
 type TransitionPhase = 'idle' | 'exiting' | 'entering'
@@ -19,11 +21,21 @@ const EXIT_TRANSITION_MS = 180
 const ENTER_TRANSITION_MS = 260
 const PLAYBACK_INTERVALS = [5000, 4000, 3000, 2000, 1000, 500] as const
 
-function getEventDescription(event: TimelineEvent, t: TFunction): string {
+function getEventDescription(
+  event: TimelineEvent,
+  t: TFunction,
+  language: string,
+): string {
   if (event.type === 'marriage') {
     return t('timeline.event.marriage', {
       first: event.people[0] ?? '',
       second: event.people[1] ?? '',
+    })
+  }
+  if (event.type === 'memory') {
+    return t('timeline.event.memory', {
+      title: event.title ?? '',
+      people: new Intl.ListFormat(language).format(event.people),
     })
   }
   return t(`timeline.event.${event.type}`, {
@@ -34,6 +46,7 @@ function getEventDescription(event: TimelineEvent, t: TFunction): string {
 function getEventIcon(type: TimelineEvent['type']): string {
   if (type === 'birth') return '✶'
   if (type === 'death') return DEATH_SYMBOL
+  if (type === 'memory') return '✧'
   return '♡'
 }
 
@@ -44,9 +57,19 @@ function getInitialReducedMotionPreference(): boolean {
   )
 }
 
-export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
+export default function TimelineDialog({
+  tree,
+  onClose,
+  showMemories = true,
+}: TimelineDialogProps) {
   const { t, i18n } = useTranslation()
-  const events = useMemo(() => getTimelineEvents(tree), [tree])
+  const events = useMemo(() => {
+    const allEvents = getTimelineEvents(tree)
+    if (showMemories) return allEvents
+    return allEvents
+      .filter((event) => event.type !== 'memory')
+      .map((event) => ({ ...event, photos: undefined }))
+  }, [tree, showMemories])
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [speedIndex, setSpeedIndex] = useState(0)
@@ -71,7 +94,9 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
   const hasEvents = events.length > 0
   const lastIndex = events.length - 1
   const currentEvent = events[currentIndex]
-  const description = currentEvent ? getEventDescription(currentEvent, t) : ''
+  const description = currentEvent
+    ? getEventDescription(currentEvent, t, i18n.language)
+    : ''
   const formattedDate = currentEvent
     ? formatPartialDate(currentEvent.date, i18n.language)
     : ''
@@ -101,7 +126,7 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
       const event = events[index]
       if (!event) return
       setManualAnnouncement(
-        `${getEventDescription(event, t)}. ${formatPartialDate(event.date, i18n.language)}`,
+        `${getEventDescription(event, t, i18n.language)}. ${formatPartialDate(event.date, i18n.language)}`,
       )
     },
     [events, i18n.language, t],
@@ -300,7 +325,31 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
                   {getEventIcon(currentEvent.type)}
                 </span>
               </span>
-              <p className="timeline-dialog__description">{description}</p>
+              <p className="timeline-dialog__description">
+                {currentEvent.type === 'memory'
+                  ? currentEvent.title
+                  : description}
+              </p>
+              {currentEvent.type === 'memory' && (
+                <>
+                  {currentEvent.people.length > 0 && (
+                    <p>
+                      {t('timeline.memory.people', {
+                        people: new Intl.ListFormat(i18n.language).format(
+                          currentEvent.people,
+                        ),
+                      })}
+                    </p>
+                  )}
+                  {currentEvent.notes && (
+                    <p>
+                      {t('timeline.memory.notes', {
+                        notes: currentEvent.notes,
+                      })}
+                    </p>
+                  )}
+                </>
+              )}
               <time
                 id="timeline-date"
                 className="timeline-dialog__date"
@@ -308,6 +357,9 @@ export default function TimelineDialog({ tree, onClose }: TimelineDialogProps) {
               >
                 {formattedDate}
               </time>
+              {currentEvent.photos && currentEvent.photos.length > 0 && (
+                <PhotoGallery paths={currentEvent.photos} />
+              )}
             </div>
             <p className="timeline-dialog__progress">
               {t('timeline.progress', {

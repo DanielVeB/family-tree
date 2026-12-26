@@ -14,6 +14,7 @@ import { formatDateYears, formatPartialDate } from '../model/dates'
 import { getFocusedTree } from '../model/focusedView'
 import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
 import OrientationIcon from './OrientationIcon'
+import { PhotoAvatar } from '../photos/PhotoGallery'
 
 const cardWidth = 160
 
@@ -378,9 +379,10 @@ export default function FocusedTree({
                   aria-pressed={person.id === focusedId}
                   onClick={() => onSelect(person.id)}
                 >
-                  <span className="person-card__avatar" aria-hidden="true">
-                    {initials}
-                  </span>
+                  <PhotoAvatar
+                    path={person.data.profilePhoto}
+                    initials={initials}
+                  />
                   <span className="person-card__copy">
                     <span className="person-card__name">{name}</span>
                     {dates && (
