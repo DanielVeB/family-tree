@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import DeletePersonDialog from './DeletePersonDialog'
 import FocusedFamilyView from './FocusedFamilyView'
+import OrientationIcon from './OrientationIcon'
 import { DEATH_SYMBOL } from './dateSymbols'
 import { InlineNodeControls, NodeActions } from './NodeActions'
 import {
@@ -1588,7 +1589,7 @@ export default function TreeView({
                 aria-pressed={orientation === 'vertical'}
                 onClick={() => onChangeOrientation('vertical')}
               >
-                {t('orientation.verticalShort')}
+                <OrientationIcon orientation="vertical" />
               </button>
               <button
                 type="button"
@@ -1596,7 +1597,7 @@ export default function TreeView({
                 aria-pressed={orientation === 'horizontal'}
                 onClick={() => onChangeOrientation('horizontal')}
               >
-                {t('orientation.horizontalShort')}
+                <OrientationIcon orientation="horizontal" />
               </button>
             </div>
           </div>

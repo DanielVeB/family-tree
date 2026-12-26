@@ -55,13 +55,16 @@ describe('start tree and add a relative', () => {
     setViewportWidth(500)
     render(<App />)
     await startTree(user, 'Anna')
-    expect(screen.getByRole('button', { name: 'Vertical view' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(
-      screen.getByRole('button', { name: 'Horizontal view' }),
-    ).toHaveAttribute('aria-pressed', 'false')
+    const verticalButton = screen.getByRole('button', {
+      name: 'Vertical view',
+    })
+    expect(verticalButton).toHaveAttribute('aria-pressed', 'true')
+    expect(verticalButton.querySelector('.orientation-icon')).toBeInTheDocument()
+    const horizontalButton = screen.getByRole('button', {
+      name: 'Horizontal view',
+    })
+    expect(horizontalButton).toHaveAttribute('aria-pressed', 'false')
+    expect(horizontalButton.querySelector('.orientation-icon')).toBeInTheDocument()
 
     cleanup()
     window.localStorage.removeItem('family-tree-orientation')

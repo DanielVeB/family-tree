@@ -13,6 +13,7 @@ import { type LayoutOrientation } from '../layout/computeLayout'
 import { formatDateYears, formatPartialDate } from '../model/dates'
 import { getFocusedTree } from '../model/focusedView'
 import { getDisplayName, type FamilyTree, type PersonNode } from '../model/tree'
+import OrientationIcon from './OrientationIcon'
 
 const cardWidth = 160
 
@@ -275,7 +276,7 @@ export default function FocusedTree({
                 aria-pressed={orientation === 'vertical'}
                 onClick={() => onChangeOrientation('vertical')}
               >
-                {t('orientation.verticalShort')}
+                <OrientationIcon orientation="vertical" />
               </button>
               <button
                 type="button"
@@ -283,7 +284,7 @@ export default function FocusedTree({
                 aria-pressed={orientation === 'horizontal'}
                 onClick={() => onChangeOrientation('horizontal')}
               >
-                {t('orientation.horizontalShort')}
+                <OrientationIcon orientation="horizontal" />
               </button>
             </div>
           </div>,

@@ -503,9 +503,11 @@ describe('person-centered view', () => {
       screen.getByRole('button', { name: 'Kim' }),
     ).not.toHaveAccessibleDescription()
     await user.click(screen.getByRole('button', { name: 'Tree' }))
-    expect(
-      screen.getByRole('button', { name: 'Vertical view' }),
-    ).toHaveAttribute('aria-pressed', 'true')
+    const verticalButton = screen.getByRole('button', {
+      name: 'Vertical view',
+    })
+    expect(verticalButton).toHaveAttribute('aria-pressed', 'true')
+    expect(verticalButton.querySelector('.orientation-icon')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Horizontal view' }))
     await user.click(screen.getByRole('button', { name: 'People' }))
     expect(window.localStorage.getItem('family-tree-orientation')).toBe(
