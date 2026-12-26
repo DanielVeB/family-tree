@@ -71,7 +71,7 @@ function savedTree(): FamilyTree {
 }
 
 describe('PhotosDialog', () => {
-  it('uploads photos into each exact path slot and saves those relative paths', async () => {
+  it('automatically saves uploaded photos across each collection', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     expect(
@@ -81,24 +81,29 @@ describe('PhotosDialog', () => {
       screen.queryByRole('button', { name: 'Connect to Google Drive' }),
     ).not.toBeInTheDocument()
 
+    const profile = screen.getByRole('group', { name: 'Profile photo' })
     await user.upload(
-      screen.getAllByLabelText('Upload photo')[0]!,
+      within(profile).getByLabelText('Add photo: Profile photo', {
+        selector: 'input',
+      }),
       new File(['profile'], 'profile.png', { type: 'image/png' }),
     )
-    expect(screen.getByLabelText('Profile photo path')).toHaveValue(
-      'uploaded/profile.png',
-    )
+    expect(within(profile).getByText('1 / 1 photo')).toBeInTheDocument()
+    expect(savedTree().nodes[0]?.data.profilePhoto).toBe('uploaded/profile.png')
+    expect(
+      within(profile).queryByRole('button', {
+        name: 'Add photo: Profile photo',
+      }),
+    ).not.toBeInTheDocument()
 
-    const birth = screen.getByRole('group', { name: 'Birth photo paths' })
-    expect(within(birth).getAllByLabelText('Upload photo')).toHaveLength(3)
+    const birth = screen.getByRole('group', { name: 'Birth photos' })
     await user.upload(
-      within(birth).getAllByLabelText('Upload photo')[1]!,
+      within(birth).getByLabelText('Add photo: Birth photos', {
+        selector: 'input',
+      }),
       new File(['birth'], 'birth.jpg', { type: 'image/jpeg' }),
     )
-    expect(within(birth).getByLabelText('Photo path 2')).toHaveValue(
-      'uploaded/birth.jpg',
-    )
-    await user.click(screen.getByRole('button', { name: 'Save photos' }))
+    expect(within(birth).getByText('1 / 3 photo')).toBeInTheDocument()
     expect(savedTree().nodes[0]?.data).toMatchObject({
       profilePhoto: 'uploaded/profile.png',
       birthPhotos: ['uploaded/birth.jpg'],
@@ -108,43 +113,57 @@ describe('PhotosDialog', () => {
       name: 'Wedding photos with Jan Przykładowy',
     })
     await user.upload(
-      within(wedding).getAllByLabelText('Upload photo')[2]!,
+      within(wedding).getByLabelText(
+        'Add photo: Wedding photos with Jan Przykładowy',
+        { selector: 'input' },
+      ),
       new File(['wedding'], 'wedding.webp', { type: 'image/webp' }),
     )
-    expect(within(wedding).getByLabelText('Photo path 3')).toHaveValue(
-      'uploaded/wedding.webp',
-    )
-    await user.click(
-      screen.getByRole('button', { name: 'Save wedding photos' }),
-    )
+    expect(within(wedding).getByText('1 / 3 photo')).toBeInTheDocument()
     expect(savedTree().edges[0]?.photos).toEqual(['uploaded/wedding.webp'])
 
     await user.click(screen.getByRole('button', { name: 'Add memory' }))
-    const memoryPaths = screen.getByRole('group', {
-      name: 'Memory photo paths',
-    })
-    await user.upload(
-      within(memoryPaths).getAllByLabelText('Upload photo')[0]!,
-      new File(['memory'], 'memory.gif', { type: 'image/gif' }),
-    )
-    expect(within(memoryPaths).getByLabelText('Photo path 1')).toHaveValue(
-      'uploaded/memory.gif',
-    )
     await user.type(screen.getByLabelText('Title'), 'Fictional gathering')
     await user.type(screen.getByLabelText('Date'), '2001-03-04')
     await user.click(screen.getByRole('button', { name: 'Save memory' }))
+    await user.upload(
+      screen.getByLabelText('Add photo: Photos for Fictional gathering', {
+        selector: 'input',
+      }),
+      new File(['memory'], 'memory.gif', { type: 'image/gif' }),
+    )
     expect(savedTree().memories?.[0]?.photos).toEqual(['uploaded/memory.gif'])
+    expect(
+      screen.queryByRole('button', { name: 'Save photos' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Save wedding photos' }),
+    ).not.toBeInTheDocument()
   })
 
-  it('keeps entered paths after an upload error and rejects unsupported file types', async () => {
+  it('keeps existing photos after an upload error and rejects unsupported file types', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const onUpload = vi.fn().mockRejectedValue(new Error('Drive unavailable'))
-    render(<Harness onUpload={onUpload} />)
-
-    const profile = screen.getByLabelText('Profile photo path')
-    await user.type(profile, 'existing/profile.png')
+    const initial: FamilyTree = {
+      ...sample,
+      nodes: [
+        {
+          ...sample.nodes[0]!,
+          data: {
+            ...sample.nodes[0]!.data,
+            birthPhotos: ['existing/photo.png'],
+          },
+        },
+        sample.nodes[1]!,
+      ],
+    }
+    render(<Harness initial={initial} onUpload={onUpload} />)
+    const birth = screen.getByRole('group', { name: 'Birth photos' })
+    const input = within(birth).getByLabelText('Add photo: Birth photos', {
+      selector: 'input',
+    })
     await user.upload(
-      screen.getAllByLabelText('Upload photo')[0]!,
+      input,
       new File(['bad'], 'profile.txt', { type: 'text/plain' }),
     )
     expect(onUpload).not.toHaveBeenCalled()
@@ -153,16 +172,121 @@ describe('PhotosDialog', () => {
     )
 
     await user.upload(
-      screen.getAllByLabelText('Upload photo')[0]!,
+      input,
       new File(['valid'], 'new.png', { type: 'image/png' }),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not upload the photo.',
     )
-    expect(profile).toHaveValue('existing/profile.png')
+    expect(within(birth).getByText('1 / 3 photo')).toBeInTheDocument()
   })
 
-  it('disables save and upload controls until the upload resolves', async () => {
+  it('immediately removes profile, birth, and wedding references without affecting other photos', async () => {
+    const user = userEvent.setup()
+    const initial: FamilyTree = {
+      ...sample,
+      nodes: [
+        {
+          ...sample.nodes[0]!,
+          data: {
+            ...sample.nodes[0]!.data,
+            profilePhoto: 'profile.jpg',
+            birthPhotos: ['birth.jpg'],
+          },
+        },
+        sample.nodes[1]!,
+      ],
+      edges: [
+        { from: 'a', to: 'b', type: 'marriage', photos: ['wedding.jpg'] },
+      ],
+    }
+    render(<Harness initial={initial} />)
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove photo 1: Profile photo' }),
+    )
+    expect(savedTree().nodes[0]?.data.profilePhoto).toBeUndefined()
+    expect(savedTree().nodes[0]?.data.birthPhotos).toEqual(['birth.jpg'])
+    await user.click(
+      screen.getByRole('button', { name: 'Remove photo 1: Birth photos' }),
+    )
+    expect(savedTree().nodes[0]?.data.birthPhotos).toBeUndefined()
+    expect(savedTree().edges[0]?.photos).toEqual(['wedding.jpg'])
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove photo 1: Wedding photos with Jan Przykładowy',
+      }),
+    )
+    expect(savedTree().edges[0]?.photos).toBeUndefined()
+  })
+
+  it('preserves the current tree if an uploaded path cannot be saved', async () => {
+    const user = userEvent.setup()
+    render(<Harness onUpload={async () => '../invalid.png'} />)
+    await user.upload(
+      screen.getByLabelText('Add photo: Profile photo', { selector: 'input' }),
+      new File(['profile'], 'profile.png', { type: 'image/png' }),
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not save these photos',
+    )
+    expect(savedTree().nodes[0]?.data.profilePhoto).toBeUndefined()
+    expect(
+      screen.getByRole('button', { name: 'Add photo: Profile photo' }),
+    ).toBeEnabled()
+  })
+
+  it('preserves unrelated tree changes made while a photo uploads', async () => {
+    const user = userEvent.setup()
+    let finishUpload!: (path: string) => void
+    const onUpload = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          finishUpload = resolve
+        }),
+    )
+    const onChange = vi.fn()
+    const onClose = vi.fn()
+    const props = {
+      tree: sample,
+      initialPersonId: 'a',
+      onChange,
+      onClose,
+      canUpload: true,
+      onUpload,
+      canEdit: true,
+    }
+    const { rerender } = render(<PhotosDialog {...props} />)
+    await user.upload(
+      screen.getByLabelText('Add photo: Profile photo', { selector: 'input' }),
+      new File(['profile'], 'profile.png', { type: 'image/png' }),
+    )
+    await user.keyboard('{Escape}')
+    expect(onClose).not.toHaveBeenCalled()
+    const changed: FamilyTree = {
+      ...sample,
+      nodes: [
+        {
+          ...sample.nodes[0]!,
+          data: {
+            ...sample.nodes[0]!.data,
+            birthPhotos: ['existing/birth.jpg'],
+          },
+        },
+        sample.nodes[1]!,
+      ],
+    }
+    rerender(<PhotosDialog {...props} tree={changed} />)
+    finishUpload('uploaded/profile.png')
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    const result = onChange.mock.calls[0]![0] as FamilyTree
+    expect(result.nodes[0]?.data).toMatchObject({
+      profilePhoto: 'uploaded/profile.png',
+      birthPhotos: ['existing/birth.jpg'],
+    })
+  })
+
+  it('keeps the dialog open and disables upload controls until the upload resolves', async () => {
     const user = userEvent.setup()
     let finishUpload!: (path: string) => void
     const onUpload = vi.fn(
@@ -170,22 +294,24 @@ describe('PhotosDialog', () => {
     )
     render(<Harness onUpload={onUpload} />)
     await user.upload(
-      screen.getAllByLabelText('Upload photo')[0]!,
+      screen.getByLabelText('Add photo: Profile photo', { selector: 'input' }),
       new File(['profile'], 'profile.png', { type: 'image/png' }),
     )
 
-    expect(screen.getByRole('button', { name: 'Save photos' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
     document
       .querySelectorAll('input[type="file"]')
       .forEach((input) => expect(input).toBeDisabled())
-    expect(screen.getAllByText('Uploading photo…').length).toBeGreaterThan(0)
+    expect(screen.getByText('Uploading photo…')).toHaveAttribute(
+      'role',
+      'status',
+    )
     finishUpload('uploaded/profile.png')
     await waitFor(() =>
-      expect(screen.getByLabelText('Profile photo path')).toHaveValue(
-        'uploaded/profile.png',
-      ),
+      expect(screen.getByText('1 / 1 photo')).toBeInTheDocument(),
     )
-    expect(screen.getByRole('button', { name: 'Save photos' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
+    expect(savedTree().nodes[0]?.data.profilePhoto).toBe('uploaded/profile.png')
   })
 
   it('shows memory details and photos without editor controls in read-only mode', () => {
@@ -205,7 +331,7 @@ describe('PhotosDialog', () => {
     render(<Harness initial={readOnlyTree} canEdit={false} canUpload={false} />)
 
     expect(screen.getByText('Fictional reunion')).toBeInTheDocument()
-    expect(screen.getByText('2000-02-29')).toHaveAttribute(
+    expect(screen.getByText('Feb 29, 2000')).toHaveAttribute(
       'datetime',
       '2000-02-29',
     )
@@ -218,8 +344,168 @@ describe('PhotosDialog', () => {
       screen.queryByRole('button', { name: 'Add memory' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByLabelText('Profile photo path'),
+      screen.queryByRole('button', { name: /Add photo:/ }),
     ).not.toBeInTheDocument()
+  })
+
+  it('updates memory photos directly, enforces the limit, and allows removal and re-addition', async () => {
+    const user = userEvent.setup()
+    const initial: FamilyTree = {
+      ...sample,
+      memories: [
+        {
+          id: 'memory-1',
+          title: 'Fictional reunion',
+          date: '2000',
+          notes: 'A fictional note',
+          personIds: ['a', 'b'],
+          photos: ['existing/one.jpg', 'existing/two.jpg'],
+        },
+      ],
+    }
+    render(<Harness initial={initial} />)
+    const group = screen.getByRole('group', {
+      name: 'Photos for Fictional reunion',
+    })
+    await user.upload(
+      within(group).getByLabelText('Add photo: Photos for Fictional reunion', {
+        selector: 'input',
+      }),
+      new File(['image'], 'three.jpg', { type: 'image/jpeg' }),
+    )
+    expect(savedTree().memories?.[0]).toMatchObject({
+      notes: 'A fictional note',
+      personIds: ['a', 'b'],
+      photos: ['existing/one.jpg', 'existing/two.jpg', 'uploaded/three.jpg'],
+    })
+    expect(
+      within(group).queryByRole('button', { name: /Add photo:/ }),
+    ).not.toBeInTheDocument()
+    await user.click(
+      within(group).getByRole('button', {
+        name: 'Remove photo 1: Photos for Fictional reunion',
+      }),
+    )
+    expect(savedTree().memories?.[0]?.photos).toEqual([
+      'existing/two.jpg',
+      'uploaded/three.jpg',
+    ])
+    await user.upload(
+      within(group).getByLabelText('Add photo: Photos for Fictional reunion', {
+        selector: 'input',
+      }),
+      new File(['image'], 'four.png', { type: 'image/png' }),
+    )
+    expect(savedTree().memories?.[0]?.photos).toEqual([
+      'existing/two.jpg',
+      'uploaded/three.jpg',
+      'uploaded/four.png',
+    ])
+  })
+
+  it('preserves existing memory photos while editing and prevents conflicting changes', async () => {
+    const user = userEvent.setup()
+    const initial: FamilyTree = {
+      ...sample,
+      memories: [
+        {
+          id: 'm',
+          title: 'Fictional trip',
+          date: '2000',
+          personIds: ['a'],
+          photos: ['existing/photo.jpg'],
+        },
+      ],
+    }
+    render(<Harness initial={initial} />)
+    await user.click(
+      screen.getByRole('button', { name: 'Edit memory Fictional trip' }),
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Remove photo 1: Photos for Fictional trip',
+      }),
+    ).toBeDisabled()
+    await user.clear(screen.getByLabelText('Title'))
+    await user.type(screen.getByLabelText('Title'), 'Fictional journey')
+    await user.click(screen.getByRole('button', { name: 'Save memory' }))
+    expect(savedTree().memories?.[0]).toMatchObject({
+      title: 'Fictional journey',
+      photos: ['existing/photo.jpg'],
+    })
+  })
+
+  it('allows removing existing references but explains when uploads are unavailable', async () => {
+    const user = userEvent.setup()
+    const initial: FamilyTree = {
+      ...sample,
+      memories: [
+        {
+          id: 'm',
+          title: 'Fictional trip',
+          date: '2000',
+          personIds: ['a'],
+          photos: ['existing/photo.jpg'],
+        },
+      ],
+    }
+    render(<Harness initial={initial} canUpload={false} />)
+    expect(screen.getByText(/cannot be uploaded/)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Add photo:/ }),
+    ).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove photo 1: Photos for Fictional trip',
+      }),
+    )
+    expect(savedTree().memories?.[0]?.photos).toBeUndefined()
+  })
+
+  it('hides upload controls for full birth and wedding collections', () => {
+    const initial: FamilyTree = {
+      ...sample,
+      nodes: [
+        {
+          ...sample.nodes[0]!,
+          data: {
+            ...sample.nodes[0]!.data,
+            birthPhotos: ['one.jpg', 'two.jpg', 'three.jpg'],
+          },
+        },
+        sample.nodes[1]!,
+      ],
+      edges: [
+        {
+          from: 'a',
+          to: 'b',
+          type: 'marriage',
+          photos: ['one.jpg', 'two.jpg', 'three.jpg'],
+        },
+      ],
+    }
+    render(<Harness initial={initial} />)
+    for (const name of [
+      'Birth photos',
+      'Wedding photos with Jan Przykładowy',
+    ]) {
+      const group = screen.getByRole('group', { name })
+      expect(within(group).getByText('3 / 3 photos')).toBeInTheDocument()
+      expect(
+        within(group).queryByRole('button', { name: /Add photo:/ }),
+      ).not.toBeInTheDocument()
+    }
+  })
+
+  it('asks users to save a new memory before adding photos', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('button', { name: 'Add memory' }))
+    expect(
+      screen.getByText('Save this memory first, then add photos to it.'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(savedTree().memories).toBeUndefined()
   })
 
   it('validates, creates, edits from another member, and confirms deletion of a memory', async () => {
@@ -241,21 +527,18 @@ describe('PhotosDialog', () => {
     await user.type(screen.getByLabelText('Title'), 'Fictional holiday')
     await user.type(screen.getByLabelText('Date'), '2000-02-29')
     await user.click(screen.getByRole('checkbox', { name: 'Jan Przykładowy' }))
-    const paths = screen.getByRole('group', { name: 'Memory photo paths' })
-    await user.type(within(paths).getByLabelText('Photo path 1'), '../bad.jpg')
     await user.click(screen.getByRole('button', { name: 'Save memory' }))
-    expect(screen.getByRole('alert')).toBeInTheDocument()
-    await user.clear(within(paths).getByLabelText('Photo path 1'))
-    await user.type(
-      within(paths).getByLabelText('Photo path 1'),
-      'holiday/a.jpg',
+    await user.upload(
+      screen.getByLabelText('Add photo: Photos for Fictional holiday', {
+        selector: 'input',
+      }),
+      new File(['image'], 'a.jpg', { type: 'image/jpeg' }),
     )
-    await user.click(screen.getByRole('button', { name: 'Save memory' }))
     const saved = savedTree()
     expect(saved.memories?.[0]).toMatchObject({
       title: 'Fictional holiday',
       personIds: ['a', 'b'],
-      photos: ['holiday/a.jpg'],
+      photos: ['uploaded/a.jpg'],
     })
     unmount()
 

@@ -186,7 +186,9 @@ describe('folder-backed trees', () => {
     expect(within(dialog).getByText('Fictional journey')).toBeInTheDocument()
     const file = new File(['fictional'], 'image.png', { type: 'image/png' })
     await user.upload(
-      within(dialog).getAllByLabelText('Upload photo')[0]!,
+      within(dialog).getByLabelText('Add photo: Profile photo', {
+        selector: 'input',
+      }),
       file,
     )
     await waitFor(() =>
@@ -196,12 +198,7 @@ describe('folder-backed trees', () => {
         'fictional-token',
       ),
     )
-    expect(within(dialog).getByLabelText('Profile photo path')).toHaveValue(
-      'fictional-photo.png',
-    )
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Save photos' }),
-    )
+    expect(within(dialog).getByText('1 / 1 photo')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() =>
       expect(loadPhoto).toHaveBeenCalledWith(

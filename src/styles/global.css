@@ -2210,6 +2210,141 @@ h1 {
   font-weight: 600;
 }
 
+.photos-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.photos-dialog-content > p {
+  color: var(--muted);
+}
+
+.photos-person,
+.photos-wedding,
+.photos-memory-editor {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.photos-wedding {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.photos-memory-editor {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.photos-memory-editor > .field,
+.photos-memory-editor > fieldset,
+.photo-tiles {
+  width: 100%;
+}
+
+.photo-tiles__label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.photo-tiles__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.photo-tiles__photo {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+
+.photo-tiles__photo .photos-gallery__item {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.photo-tiles__photo img {
+  max-height: 100%;
+}
+
+.photo-tiles__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--cream);
+  color: var(--oak);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.photo-tiles__add {
+  display: grid;
+  min-width: 0;
+  min-height: 96px;
+  aspect-ratio: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--tint-faint);
+  color: var(--oak);
+  font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.photo-tiles__add > span:first-child {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.photo-tiles__add:focus-visible,
+.photo-tiles__remove:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.photo-tiles__add:disabled,
+.photo-tiles__remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.photo-tiles__count {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .photo-tiles__add:not(:disabled):hover,
+  .photo-tiles__remove:not(:disabled):hover {
+    background: var(--tint-hover);
+  }
+}
+
 .photos-person-option {
   display: flex;
   min-height: 44px;
@@ -2233,11 +2368,22 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
 }
 
 .photos-memories li > span {
   width: 100%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.photos-memories li > p {
+  width: 100%;
+  margin: 0;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 

@@ -1,19 +1,11 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type Dispatch,
-  type FormEvent,
-  type SetStateAction,
-} from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ZodError } from 'zod'
 import {
   GoogleDrivePhotoError,
   validateGoogleDrivePhotoPath,
 } from '../io/googleDrivePhotos'
-import { isValidPartialDate } from '../model/dates'
+import { formatPartialDate, isValidPartialDate } from '../model/dates'
 import {
   deleteMemory,
   getDisplayName,
@@ -24,7 +16,8 @@ import {
   upsertMemory,
   type FamilyTree,
 } from '../model/tree'
-import { PhotoGallery } from './PhotoGallery'
+import { PhotoGalleryActions } from './PhotoGallery'
+import { PhotoTiles } from './PhotoTiles'
 
 interface PhotosDialogProps {
   tree: FamilyTree
@@ -59,160 +52,43 @@ function isExpectedEditorError(error: unknown): boolean {
   )
 }
 
-function pathsForFields(paths: string[] | undefined): string[] {
-  return Array.from({ length: 3 }, (_, index) => paths?.[index] ?? '')
-}
-
 function cleanPaths(paths: string[]): string[] {
   const cleaned = paths.map((path) => path.trim()).filter(Boolean)
   cleaned.forEach(validateGoogleDrivePhotoPath)
   return cleaned
 }
 
-function PathFields({
-  legend,
-  paths,
-  onChange,
-  canUpload,
-  uploading,
-  onUpload,
-}: {
-  legend: string
-  paths: string[]
-  onChange: Dispatch<SetStateAction<string[]>>
-  canUpload: boolean
-  uploading: boolean
-  onUpload: UploadPhoto
-}) {
-  const { t } = useTranslation()
-  const id = useId()
-  const mountedRef = useRef(true)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
-  async function uploadPath(file: File, index: number) {
-    const path = await onUpload(file)
-    if (!mountedRef.current || !path) return
-    onChange((current) =>
-      current.map((item, currentIndex) =>
-        currentIndex === index ? path : item,
-      ),
-    )
-  }
-
-  return (
-    <fieldset className="photos-paths">
-      <legend>{legend}</legend>
-      <p id={`${id}-hint`}>{t('photos.pathHint')}</p>
-      {paths.map((path, index) => (
-        <div key={index}>
-          <div className="field">
-            <label id={`${id}-${index}-label`} htmlFor={`${id}-${index}`}>
-              {t('photos.path', { number: index + 1 })}
-            </label>
-            <input
-              id={`${id}-${index}`}
-              value={path}
-              aria-describedby={`${id}-hint`}
-              onChange={(event) =>
-                onChange((current) =>
-                  current.map((item, i) =>
-                    i === index ? event.target.value : item,
-                  ),
-                )
-              }
-            />
-          </div>
-          {canUpload && (
-            <div className="photos-upload">
-              <label
-                className="button button--ghost"
-                htmlFor={`${id}-${index}-upload`}
-              >
-                {uploading ? t('photos.uploading') : t('photos.upload')}
-              </label>
-              <input
-                id={`${id}-${index}-upload`}
-                className="visually-hidden"
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                disabled={uploading}
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0]
-                  event.currentTarget.value = ''
-                  if (file) void uploadPath(file, index)
-                }}
-              />
-            </div>
-          )}
-        </div>
-      ))}
-    </fieldset>
-  )
-}
-
 function WeddingEditor({
-  tree,
-  personId,
-  partnerId,
   name,
   photos,
   onChange,
+  canEdit,
   canUpload,
   uploading,
   onUpload,
 }: {
-  tree: FamilyTree
-  personId: string
-  partnerId: string
   name: string
   photos: string[] | undefined
-  onChange: (tree: FamilyTree) => void
+  onChange: (paths: string[]) => void
+  canEdit: boolean
   canUpload: boolean
   uploading: boolean
   onUpload: UploadPhoto
 }) {
   const { t } = useTranslation()
-  const [paths, setPaths] = useState(() => pathsForFields(photos))
-  const [error, setError] = useState(false)
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    try {
-      onChange(
-        updateMarriagePhotos(tree, personId, partnerId, cleanPaths(paths)),
-      )
-      setError(false)
-    } catch (error) {
-      if (!isExpectedEditorError(error)) throw error
-      setError(true)
-    }
-  }
-
   return (
-    <form className="photos-wedding" onSubmit={submit} noValidate>
-      <PathFields
-        legend={t('photos.wedding', { name })}
-        paths={paths}
-        onChange={setPaths}
+    <div className="photos-wedding">
+      <PhotoTiles
+        label={t('photos.wedding', { name })}
+        paths={photos ?? []}
+        limit={3}
+        onChange={onChange}
+        canEdit={canEdit}
         canUpload={canUpload}
-        uploading={uploading}
+        disabled={uploading}
         onUpload={onUpload}
       />
-      {error && <p role="alert">{t('photos.invalid')}</p>}
-      <button
-        className="button button--ghost"
-        type="submit"
-        disabled={uploading}
-      >
-        {t('photos.saveWedding')}
-      </button>
-    </form>
+    </div>
   )
 }
 
@@ -222,18 +98,14 @@ function MemoryEditor({
   memory,
   onChange,
   onCancel,
-  canUpload,
   uploading,
-  onUpload,
 }: {
   tree: FamilyTree
   personId: string
   memory: Memory | null
   onChange: (tree: FamilyTree) => void
   onCancel: () => void
-  canUpload: boolean
   uploading: boolean
-  onUpload: UploadPhoto
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -241,7 +113,6 @@ function MemoryEditor({
   const [date, setDate] = useState(memory?.date ?? '')
   const [notes, setNotes] = useState(memory?.notes ?? '')
   const [personIds, setPersonIds] = useState(memory?.personIds ?? [personId])
-  const [paths, setPaths] = useState(() => pathsForFields(memory?.photos))
   const [error, setError] = useState(false)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -253,7 +124,6 @@ function MemoryEditor({
         setError(true)
         return
       }
-      const photos = cleanPaths(paths)
       const next: Memory = {
         ...memory,
         id: memory?.id ?? crypto.randomUUID(),
@@ -263,8 +133,6 @@ function MemoryEditor({
       }
       if (notes.trim()) next.notes = notes.trim()
       else delete next.notes
-      if (photos.length) next.photos = photos
-      else delete next.photos
       onChange(upsertMemory(tree, next))
       onCancel()
     } catch (error) {
@@ -323,14 +191,7 @@ function MemoryEditor({
             </label>
           ))}
       </fieldset>
-      <PathFields
-        legend={t('photos.memoryPhotos')}
-        paths={paths}
-        onChange={setPaths}
-        canUpload={canUpload}
-        uploading={uploading}
-        onUpload={onUpload}
-      />
+      {!memory && <p>{t('photos.saveMemoryFirst')}</p>}
       {error && <p role="alert">{t('photos.memoryInvalid')}</p>}
       <div className="form-actions">
         <button
@@ -362,7 +223,7 @@ export default function PhotosDialog({
   onUpload,
   canEdit,
 }: PhotosDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const id = useId()
   const dialogRef = useRef<HTMLElement>(null)
   const deleteDialogRef = useRef<HTMLDivElement>(null)
@@ -372,14 +233,13 @@ export default function PhotosDialog({
   const memoryTriggerRef = useRef<HTMLButtonElement | null>(null)
   const focusFrameRef = useRef<number | null>(null)
   const onCloseRef = useRef(onClose)
+  const treeRef = useRef(tree)
   const mountedRef = useRef(true)
   const uploadingRef = useRef(false)
   const person = tree.nodes.find(({ id }) => id === initialPersonId)
-  const [profile, setProfile] = useState(person?.data.profilePhoto ?? '')
-  const [birth, setBirth] = useState(() =>
-    pathsForFields(person?.data.birthPhotos),
-  )
   const [personError, setPersonError] = useState(false)
+  const [weddingError, setWeddingError] = useState(false)
+  const [memoryPhotoError, setMemoryPhotoError] = useState(false)
   const [editing, setEditing] = useState<{ id?: string } | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState(false)
@@ -402,6 +262,9 @@ export default function PhotosDialog({
     onCloseRef.current = onClose
   }, [onClose])
   useEffect(() => {
+    treeRef.current = tree
+  }, [tree])
+  useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
@@ -420,6 +283,7 @@ export default function PhotosDialog({
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
+        if (uploadingRef.current) return
         if (deletingRef.current) {
           setDeleting(null)
           scheduleFocus(() => deleteTriggerRef.current?.focus())
@@ -432,7 +296,7 @@ export default function PhotosDialog({
         : dialogRef.current
       const controls = Array.from(
         scope?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+          'button:not(:disabled), input:not(:disabled):not([tabindex="-1"]), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       )
         .filter((control) => !control.closest('[hidden]'))
@@ -501,28 +365,62 @@ export default function PhotosDialog({
       })
   }
 
-  async function uploadProfile(file: File) {
-    const path = await uploadPhoto(file)
-    if (path && mountedRef.current) setProfile(path)
-  }
-
-  function savePerson(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function savePersonPhotos(kind: 'profile' | 'birth', paths: string[]) {
     try {
-      const profilePath = profile.trim()
-      if (profilePath) validateGoogleDrivePhotoPath(profilePath)
-      onChange(
-        updatePersonPhotos(
-          tree,
-          initialPersonId,
-          profilePath || undefined,
-          cleanPaths(birth),
-        ),
+      const current = treeRef.current
+      const currentPerson = current.nodes.find(
+        ({ id }) => id === initialPersonId,
       )
+      if (!currentPerson) throw new TreeOperationError('unknownPerson')
+      const photos = cleanPaths(paths)
+      const next = updatePersonPhotos(
+        current,
+        initialPersonId,
+        kind === 'profile' ? photos[0] : currentPerson.data.profilePhoto,
+        kind === 'birth' ? photos : (currentPerson.data.birthPhotos ?? []),
+      )
+      treeRef.current = next
+      onChange(next)
       setPersonError(false)
     } catch (error) {
       if (!isExpectedEditorError(error)) throw error
       setPersonError(true)
+    }
+  }
+
+  function saveWeddingPhotos(partnerId: string, paths: string[]) {
+    try {
+      const next = updateMarriagePhotos(
+        treeRef.current,
+        initialPersonId,
+        partnerId,
+        cleanPaths(paths),
+      )
+      treeRef.current = next
+      onChange(next)
+      setWeddingError(false)
+    } catch (error) {
+      if (!isExpectedEditorError(error)) throw error
+      setWeddingError(true)
+    }
+  }
+
+  function saveMemoryPhotos(memoryId: string, paths: string[]) {
+    try {
+      const current = treeRef.current
+      const memory = current.memories?.find(({ id }) => id === memoryId)
+      if (!memory) throw new TreeOperationError('invalidMemory')
+      const photos = cleanPaths(paths)
+      const next = { ...memory }
+      if (photos.length) next.photos = photos
+      else delete next.photos
+      const updated = upsertMemory(current, next)
+      treeRef.current = updated
+      onChange(updated)
+      setMemoryPhotoError(false)
+    } catch (error) {
+      if (!isExpectedEditorError(error)) throw error
+      setMemoryPhotoError(true)
     }
   }
 
@@ -547,15 +445,18 @@ export default function PhotosDialog({
         tabIndex={-1}
       >
         <div className="photos-dialog-content" inert={!!deleting}>
-          <h2 id={`${id}-title`}>{t('photos.title')}</h2>
-          <button
-            ref={closeRef}
-            type="button"
-            className="button button--ghost photos-close"
-            onClick={onClose}
-          >
-            {t('close')}
-          </button>
+          <header className="photos-dialog__header">
+            <h2 id={`${id}-title`}>{t('photos.title')}</h2>
+            <button
+              ref={closeRef}
+              type="button"
+              className="button button--ghost photos-close"
+              onClick={onClose}
+              disabled={uploading}
+            >
+              {t('close')}
+            </button>
+          </header>
           {uploadError && (
             <p role="alert">
               {t(
@@ -565,93 +466,65 @@ export default function PhotosDialog({
               )}
             </p>
           )}
+          {uploading && <p role="status">{t('photos.uploading')}</p>}
           {memoryUploadsEnabled && <p>{t('photos.uploadHint')}</p>}
           {!canEdit && <p>{t('photos.readOnly')}</p>}
+          {canEdit && !canUpload && <p>{t('photos.uploadUnavailable')}</p>}
+          <PhotoGalleryActions />
           {person && (
             <>
-              <h3>{t('photos.person')}</h3>
-              <p>{getDisplayName(person)}</p>
-              {canEdit && (
-                <form
-                  className="photos-person"
-                  onSubmit={savePerson}
-                  noValidate
-                >
-                  <div className="field">
-                    <label htmlFor={`${id}-profile`}>
-                      {t('photos.profile')}
-                    </label>
-                    <input
-                      id={`${id}-profile`}
-                      value={profile}
-                      onChange={(event) => setProfile(event.target.value)}
-                    />
-                  </div>
-                  {memoryUploadsEnabled && (
-                    <div className="photos-upload">
-                      <label
-                        className="button button--ghost"
-                        htmlFor={`${id}-profile-upload`}
-                      >
-                        {uploading ? t('photos.uploading') : t('photos.upload')}
-                      </label>
-                      <input
-                        id={`${id}-profile-upload`}
-                        className="visually-hidden"
-                        type="file"
-                        accept="image/jpeg,image/png,image/gif,image/webp"
-                        disabled={uploading}
-                        onChange={(event) => {
-                          const file = event.currentTarget.files?.[0]
-                          event.currentTarget.value = ''
-                          if (file) void uploadProfile(file)
-                        }}
-                      />
-                    </div>
-                  )}
-                  <PathFields
-                    legend={t('photos.birth')}
-                    paths={birth}
-                    onChange={setBirth}
+              <section className="photos-person-section">
+                <h3>{getDisplayName(person)}</h3>
+                <div className="photos-person">
+                  <PhotoTiles
+                    label={t('photos.profile')}
+                    paths={
+                      person.data.profilePhoto ? [person.data.profilePhoto] : []
+                    }
+                    limit={1}
+                    onChange={(paths) => savePersonPhotos('profile', paths)}
+                    canEdit={canEdit}
                     canUpload={memoryUploadsEnabled}
-                    uploading={uploading}
+                    disabled={uploading}
+                    onUpload={uploadPhoto}
+                  />
+                  <PhotoTiles
+                    label={t('photos.birth')}
+                    paths={person.data.birthPhotos ?? []}
+                    limit={3}
+                    onChange={(paths) => savePersonPhotos('birth', paths)}
+                    canEdit={canEdit}
+                    canUpload={memoryUploadsEnabled}
+                    disabled={uploading}
                     onUpload={uploadPhoto}
                   />
                   {personError && <p role="alert">{t('photos.invalid')}</p>}
-                  <button
-                    type="submit"
-                    className="button button--ghost"
-                    disabled={uploading}
-                  >
-                    {t('photos.savePerson')}
-                  </button>
-                </form>
-              )}
-              {canEdit &&
-                partners.map((edge) => {
-                  if (edge.type !== 'marriage') return null
-                  const partnerId =
-                    edge.from === initialPersonId ? edge.to : edge.from
-                  const partner = tree.nodes.find(({ id }) => id === partnerId)
-                  return (
-                    partner && (
-                      <WeddingEditor
-                        key={partnerId}
-                        tree={tree}
-                        personId={initialPersonId}
-                        partnerId={partnerId}
-                        name={getDisplayName(partner)}
-                        photos={edge.photos}
-                        onChange={onChange}
-                        canUpload={memoryUploadsEnabled}
-                        uploading={uploading}
-                        onUpload={uploadPhoto}
-                      />
-                    )
+                </div>
+              </section>
+              {weddingError && <p role="alert">{t('photos.invalid')}</p>}
+              {partners.map((edge) => {
+                if (edge.type !== 'marriage') return null
+                const partnerId =
+                  edge.from === initialPersonId ? edge.to : edge.from
+                const partner = tree.nodes.find(({ id }) => id === partnerId)
+                return (
+                  partner && (
+                    <WeddingEditor
+                      key={partnerId}
+                      name={getDisplayName(partner)}
+                      photos={edge.photos}
+                      onChange={(paths) => saveWeddingPhotos(partnerId, paths)}
+                      canEdit={canEdit}
+                      canUpload={memoryUploadsEnabled}
+                      uploading={uploading}
+                      onUpload={uploadPhoto}
+                    />
                   )
-                })}
+                )
+              })}
               <section className="photos-memories">
                 <h3>{t('photos.memory')}</h3>
+                {memoryPhotoError && <p role="alert">{t('photos.invalid')}</p>}
                 <ul>
                   {memories.map((memory) => (
                     <li key={memory.id}>
@@ -660,13 +533,31 @@ export default function PhotosDialog({
                       >
                         {memory.title}
                       </span>
-                      {canEdit ? (
+                      <p>
+                        <time dateTime={memory.date}>
+                          {formatPartialDate(memory.date, i18n.language)}
+                        </time>
+                      </p>
+                      {memory.notes && <p>{memory.notes}</p>}
+                      <PhotoTiles
+                        label={t('photos.memoryPhotosFor', {
+                          title: memory.title,
+                        })}
+                        paths={memory.photos ?? []}
+                        limit={3}
+                        canEdit={canEdit}
+                        canUpload={memoryUploadsEnabled}
+                        disabled={uploading || editing !== null}
+                        onChange={(paths) => saveMemoryPhotos(memory.id, paths)}
+                        onUpload={uploadPhoto}
+                      />
+                      {canEdit && (
                         <>
                           <button
                             id={`${id}-edit-${encodeURIComponent(memory.id)}`}
                             className="button button--ghost"
                             type="button"
-                            disabled={uploading}
+                            disabled={uploading || editing !== null}
                             onClick={(event) => {
                               memoryTriggerRef.current = event.currentTarget
                               setEditing({ id: memory.id })
@@ -679,7 +570,7 @@ export default function PhotosDialog({
                             id={`${id}-remove-${encodeURIComponent(memory.id)}`}
                             className="button button--ghost"
                             type="button"
-                            disabled={uploading}
+                            disabled={uploading || editing !== null}
                             onClick={(event) => {
                               deleteTriggerRef.current = event.currentTarget
                               setDeleting(memory.id)
@@ -690,14 +581,6 @@ export default function PhotosDialog({
                             {t('photos.deleteMemory')}
                           </button>
                         </>
-                      ) : (
-                        <div>
-                          <p>
-                            <time dateTime={memory.date}>{memory.date}</time>
-                          </p>
-                          {memory.notes && <p>{memory.notes}</p>}
-                          <PhotoGallery paths={memory.photos ?? []} />
-                        </div>
                       )}
                     </li>
                   ))}
@@ -728,9 +611,7 @@ export default function PhotosDialog({
                           ) ?? null)
                     }
                     onChange={onChange}
-                    canUpload={memoryUploadsEnabled}
                     uploading={uploading}
-                    onUpload={uploadPhoto}
                     onCancel={() => {
                       setEditing(null)
                       scheduleFocus(() => {

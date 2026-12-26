@@ -293,7 +293,7 @@ export function PhotoAvatar({
   )
 }
 
-function GalleryPhoto({ path, index }: { path: string; index: number }) {
+export function GalleryPhoto({ path, index }: { path: string; index: number }) {
   const { t, i18n } = useTranslation()
   const { element, source, failed, error, context, fail } = usePhoto(path)
   return (
@@ -317,17 +317,11 @@ function GalleryPhoto({ path, index }: { path: string; index: number }) {
   )
 }
 
-export function PhotoGallery({ paths }: { paths: string[] }) {
+export function PhotoGalleryActions() {
   const { t } = useTranslation()
   const context = useContext(PhotoContext)
-  if (paths.length === 0) return null
   return (
-    <div className="photos-gallery">
-      <div className="photos-gallery__items">
-        {paths.map((path, index) => (
-          <GalleryPhoto key={`${index}-${path}`} path={path} index={index} />
-        ))}
-      </div>
+    <>
       {context && (
         <div className="form-actions">
           {!context.configured && <p>{t('photos.noFolder')}</p>}
@@ -351,6 +345,20 @@ export function PhotoGallery({ paths }: { paths: string[] }) {
           )}
         </div>
       )}
+    </>
+  )
+}
+
+export function PhotoGallery({ paths }: { paths: string[] }) {
+  if (paths.length === 0) return null
+  return (
+    <div className="photos-gallery">
+      <div className="photos-gallery__items">
+        {paths.map((path, index) => (
+          <GalleryPhoto key={`${index}-${path}`} path={path} index={index} />
+        ))}
+      </div>
+      <PhotoGalleryActions />
     </div>
   )
 }
