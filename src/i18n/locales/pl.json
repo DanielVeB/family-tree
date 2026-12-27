@@ -169,6 +169,7 @@
   "timeline.pause": "Wstrzymaj",
   "timeline.speed": "Prędkość odtwarzania",
   "timeline.speedValue": "{{seconds}} s na slajd",
+  "timeline.slideNavigation": "Przejdź do slajdu",
   "timeline.previous": "Poprzednie",
   "timeline.next": "Następne",
   "timeline.empty": "W tym drzewie nie ma jeszcze wydarzeń z datami.",

@@ -128,18 +128,20 @@ describe('TimelineDialog', () => {
   })
 
   it.each([
-    [0, 5000, '5 s per slide'],
-    [1, 4000, '4 s per slide'],
-    [2, 3000, '3 s per slide'],
-    [3, 2000, '2 s per slide'],
-    [4, 1000, '1 s per slide'],
-    [5, 500, '0.5 s per slide'],
-  ])('plays at speed setting %i', (index, interval, label) => {
+    ['5 s per slide', 5000],
+    ['3 s per slide', 3000],
+    ['2 s per slide', 2000],
+    ['1 s per slide', 1000],
+    ['0.5 s per slide', 500],
+  ])('plays at speed setting %s', (label, interval) => {
     vi.useFakeTimers()
     render(<TimelineDialog tree={tree} onClose={vi.fn()} />)
-    const slider = screen.getByRole('slider', { name: 'Playback speed' })
-    fireEvent.change(slider, { target: { value: String(index) } })
-    expect(slider).toHaveAttribute('aria-valuetext', label)
+    fireEvent.click(screen.getByRole('button', { name: 'Playback speed' }))
+    const option = screen.getByRole('button', { name: label })
+    fireEvent.click(option)
+    expect(
+      screen.getByRole('button', { name: 'Playback speed' }),
+    ).toHaveTextContent(`${label.split(' ')[0]} s`)
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     act(() => vi.advanceTimersByTime(interval - 1))
     expect(screen.getByText('Birth of Anna')).toBeInTheDocument()
@@ -148,7 +150,27 @@ describe('TimelineDialog', () => {
     expect(screen.getByText('Death of Jan')).toBeInTheDocument()
   })
 
-  it('updates the interval during playback without stealing slider focus', () => {
+  it('shows exactly five speed options and highlights the selected one', () => {
+    render(<TimelineDialog tree={tree} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Playback speed' }))
+    const options = screen
+      .getByRole('group', { name: 'Playback speed' })
+      .querySelectorAll('button')
+    expect(options).toHaveLength(5)
+    expect(
+      screen.getByRole('button', { name: '5 s per slide' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: '3 s per slide' }))
+    const speedButton = screen.getByRole('button', { name: 'Playback speed' })
+    expect(speedButton).toHaveTextContent('3 s')
+    fireEvent.click(speedButton)
+    expect(
+      screen.getByRole('button', { name: '3 s per slide' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('updates the interval during playback without stealing speed-button focus', () => {
     vi.useFakeTimers()
     const longerTree: FamilyTree = {
       ...tree,
@@ -162,30 +184,25 @@ describe('TimelineDialog', () => {
       ],
     }
     render(<TimelineDialog tree={longerTree} onClose={vi.fn()} />)
-    const slider = screen.getByRole('slider', { name: 'Playback speed' })
-    expect(slider).toHaveAttribute('aria-valuetext', '5 s per slide')
+    const speedButton = screen.getByRole('button', { name: 'Playback speed' })
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     act(() => vi.advanceTimersByTime(1000))
-    slider.focus()
-    fireEvent.change(slider, { target: { value: '5' } })
-    fireEvent.keyDown(slider, { key: 'ArrowLeft' })
+    fireEvent.click(speedButton)
+    fireEvent.click(screen.getByRole('button', { name: '0.5 s per slide' }))
+    expect(speedButton).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(500))
     act(() => vi.advanceTimersByTime(180))
     expect(screen.getByText('Death of Jan')).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(260))
-    expect(slider).toHaveFocus()
-    act(() => vi.advanceTimersByTime(240))
-    act(() => vi.advanceTimersByTime(180))
-    expect(screen.getByText('Birth of Ewa')).toBeInTheDocument()
+    expect(speedButton).toHaveFocus()
   })
 
   it('pauses and resumes using the selected interval', () => {
     vi.useFakeTimers()
     render(<TimelineDialog tree={tree} onClose={vi.fn()} />)
-    fireEvent.change(screen.getByRole('slider', { name: 'Playback speed' }), {
-      target: { value: '4' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Playback speed' }))
+    fireEvent.click(screen.getByRole('button', { name: '1 s per slide' }))
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     act(() => vi.advanceTimersByTime(500))
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
@@ -208,9 +225,8 @@ describe('TimelineDialog', () => {
       })),
     )
     render(<TimelineDialog tree={tree} onClose={vi.fn()} />)
-    fireEvent.change(screen.getByRole('slider', { name: 'Playback speed' }), {
-      target: { value: '5' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Playback speed' }))
+    fireEvent.click(screen.getByRole('button', { name: '0.5 s per slide' }))
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     act(() => vi.advanceTimersByTime(500))
     expect(screen.getByText('Death of Jan')).toBeInTheDocument()
@@ -228,7 +244,7 @@ describe('TimelineDialog', () => {
     )
     expect(document.activeElement).toBe(nextButton)
     expect(focusable[0]).toBe(closeButton)
-    const slider = screen.getByRole('slider', { name: 'Playback speed' })
+    const slider = screen.getByRole('slider', { name: 'Go to slide' })
     expect(focusable[focusable.length - 1]).toBe(slider)
 
     slider.focus()
@@ -254,11 +270,75 @@ describe('TimelineDialog', () => {
     rerender(<TimelineDialog tree={tree} onClose={onClose} />)
     expect(screen.getByText('Narodziny: Anna')).toBeInTheDocument()
     expect(screen.getByText('styczeń 1987')).toBeInTheDocument()
-    const slider = screen.getByRole('slider', {
+    const speedButton = screen.getByRole('button', {
       name: 'Prędkość odtwarzania',
     })
-    fireEvent.change(slider, { target: { value: '5' } })
-    expect(slider).toHaveAttribute('aria-valuetext', '0,5 s na slajd')
+    fireEvent.click(speedButton)
+    fireEvent.click(screen.getByRole('button', { name: '0,5 s na slajd' }))
+    expect(speedButton).toHaveTextContent('0,5 s')
+  })
+
+  it('scrubs one slide at a time and reflects autoplay movement', () => {
+    vi.useFakeTimers()
+    const longerTree: FamilyTree = {
+      ...tree,
+      nodes: [
+        ...tree.nodes,
+        {
+          id: 'c',
+          data: { firstName: 'Ewa', dateOfBirth: '2021' },
+          metaData: { layer: 0, order: 2 },
+        },
+      ],
+    }
+    render(<TimelineDialog tree={longerTree} onClose={vi.fn()} />)
+    const slider = screen.getByRole('slider', { name: 'Go to slide' })
+    expect(slider).toHaveAttribute('min', '0')
+    expect(slider).toHaveAttribute('max', '2')
+    expect(slider).toHaveAttribute('step', '1')
+    fireEvent.change(slider, { target: { value: '2' } })
+    expect(screen.getByText('Birth of Ewa')).toBeInTheDocument()
+    expect(slider).toHaveValue('2')
+
+    fireEvent.change(slider, { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    act(() => vi.advanceTimersByTime(5000))
+    act(() => vi.advanceTimersByTime(180))
+    expect(screen.getByText('Death of Jan')).toBeInTheDocument()
+    expect(slider).toHaveValue('1')
+  })
+
+  it('pauses while dragging the navigation slider and resumes only if it was playing', () => {
+    vi.useFakeTimers()
+    const longerTree: FamilyTree = {
+      ...tree,
+      nodes: [
+        ...tree.nodes,
+        {
+          id: 'c',
+          data: { firstName: 'Ewa', dateOfBirth: '2021' },
+          metaData: { layer: 0, order: 2 },
+        },
+      ],
+    }
+    render(<TimelineDialog tree={longerTree} onClose={vi.fn()} />)
+    const slider = screen.getByRole('slider', { name: 'Go to slide' })
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    fireEvent.pointerDown(slider)
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    fireEvent.change(slider, { target: { value: '1' } })
+    expect(screen.getByText('Death of Jan')).toBeInTheDocument()
+    fireEvent.pointerUp(slider)
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(5000))
+    act(() => vi.advanceTimersByTime(180))
+    expect(screen.getByText('Birth of Ewa')).toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    fireEvent.pointerDown(slider)
+    fireEvent.change(slider, { target: { value: '0' } })
+    fireEvent.pointerUp(slider)
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
 
   it('applies advanced transition classes during navigation', async () => {
