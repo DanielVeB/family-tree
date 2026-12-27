@@ -106,9 +106,16 @@ describe('person details', () => {
   it('adds a memory from person details and displays it in the timeline', async () => {
     const user = userEvent.setup()
     await openFolderTree(user)
-    await user.click(
-      screen.getByRole('button', { name: 'Photos and memories' }),
+    const photosButton = screen.getByRole('button', {
+      name: 'Photos and memories',
+    })
+    expect(photosButton.parentElement).toHaveClass(
+      'person-details-form__photos',
     )
+    expect(photosButton.parentElement?.nextElementSibling).toHaveClass(
+      'relations',
+    )
+    await user.click(photosButton)
     const dialog = screen.getByRole('dialog', { name: 'Photos and memories' })
     await user.click(within(dialog).getByRole('button', { name: 'Add memory' }))
     await user.type(within(dialog).getByLabelText('Title'), 'Fictional journey')
@@ -198,7 +205,13 @@ describe('person details', () => {
     const user = userEvent.setup()
     await createAndOpen(user)
     expect(screen.queryByRole('heading', { name: 'Edit person' })).toBeNull()
-    expect(screen.getByLabelText('First name')).toHaveValue('Anna')
+    const firstName = screen.getByLabelText('First name')
+    const identity = firstName.closest(
+      '.person-details-form__name-fields',
+    )?.parentElement
+    expect(firstName).toHaveValue('Anna')
+    expect(identity).toHaveClass('person-details-form__identity')
+    expect(identity?.querySelector('.person-card__avatar')).not.toBeNull()
     expect(screen.getByLabelText('Last name')).toHaveValue('')
     const female = screen.getByRole('radio', { name: 'Female' })
     const male = screen.getByRole('radio', { name: 'Male' })

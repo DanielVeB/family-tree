@@ -2030,6 +2030,17 @@ interface PersonFieldsProps {
   onDateBlur: (group: 'birth' | 'death') => void
 }
 
+type PersonNameFieldsProps = Pick<
+  PersonFieldsProps,
+  | 'firstName'
+  | 'lastName'
+  | 'error'
+  | 'errorField'
+  | 'firstNameRef'
+  | 'onFirstName'
+  | 'onLastName'
+>
+
 function PartialDateFieldset({
   idPrefix,
   label,
@@ -2193,27 +2204,16 @@ function WeddingDateForm({
   )
 }
 
-function PersonFields({
+function PersonNameFields({
   firstName,
   lastName,
-  gender,
-  dateFields,
-  dateError,
   error,
   errorField,
   firstNameRef,
   onFirstName,
   onLastName,
-  onGender,
-  onDateField,
-  onDateBlur,
-}: PersonFieldsProps) {
+}: PersonNameFieldsProps) {
   const { t } = useTranslation()
-  const [showDeathDate, setShowDeathDate] = useState(() =>
-    Boolean(
-      dateFields.death.day || dateFields.death.month || dateFields.death.year,
-    ),
-  )
   return (
     <>
       <div className="field">
@@ -2265,6 +2265,58 @@ function PersonFields({
           </span>
         )}
       </div>
+    </>
+  )
+}
+
+function PersonFields({
+  firstName,
+  lastName,
+  gender,
+  dateFields,
+  dateError,
+  error,
+  errorField,
+  firstNameRef,
+  onFirstName,
+  onLastName,
+  onGender,
+  onDateField,
+  onDateBlur,
+  identity,
+}: PersonFieldsProps & {
+  identity?: { profilePhoto?: string; initials: string }
+}) {
+  const { t } = useTranslation()
+  const [showDeathDate, setShowDeathDate] = useState(() =>
+    Boolean(
+      dateFields.death.day || dateFields.death.month || dateFields.death.year,
+    ),
+  )
+  const nameFields = (
+    <PersonNameFields
+      firstName={firstName}
+      lastName={lastName}
+      error={error}
+      errorField={errorField}
+      firstNameRef={firstNameRef}
+      onFirstName={onFirstName}
+      onLastName={onLastName}
+    />
+  )
+  return (
+    <>
+      {identity ? (
+        <div className="person-details-form__identity">
+          <PhotoAvatar
+            path={identity.profilePhoto}
+            initials={identity.initials}
+          />
+          <div className="person-details-form__name-fields">{nameFields}</div>
+        </div>
+      ) : (
+        nameFields
+      )}
       <fieldset className="person-gender">
         <legend>{t('person.gender.label')}</legend>
         <div className="person-gender__options">
@@ -2361,16 +2413,17 @@ function EditPersonForm({
         onSubmit={onSubmit}
         noValidate
       >
-        <PhotoAvatar path={profilePhoto} initials={initials} />
-        <PersonFields {...fields} />
+        <PersonFields {...fields} identity={{ profilePhoto, initials }} />
         {onOpenPhotos && (
-          <button
-            className="button button--ghost"
-            type="button"
-            onClick={onOpenPhotos}
-          >
-            {t('photos.open')}
-          </button>
+          <div className="person-details-form__photos">
+            <button
+              className="button button--ghost"
+              type="button"
+              onClick={onOpenPhotos}
+            >
+              {t('photos.open')}
+            </button>
+          </div>
         )}
         <div className="relations">
           {relationSections.map((section) => (

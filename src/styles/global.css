@@ -1370,6 +1370,10 @@ h1 {
   overflow-y: auto;
 }
 
+.detail-panel--person-details {
+  container-type: inline-size;
+}
+
 .detail-panel__close {
   position: absolute;
   top: 8px;
@@ -1695,16 +1699,58 @@ h1 {
   font-size: 22px;
 }
 
-.person-details-form > .field {
-  max-width: calc(100% - 52px);
+.person-details-form {
+  padding-top: 48px;
+}
+
+.person-details-form__identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 16px;
+}
+
+.person-details-form__identity .person-card__avatar {
+  width: 120px;
+  height: 120px;
+  flex-basis: 120px;
+  font-size: 32px;
+}
+
+.person-details-form__name-fields {
+  width: 100%;
+  min-width: 0;
+}
+
+.person-details-form__name-fields > .field {
+  max-width: 100%;
   margin-bottom: 12px;
 }
 
-.person-details-form > .field input {
+.person-details-form__name-fields > .field input {
   font-size: 28px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.9px;
+}
+
+.person-details-form__photos {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+
+@container (min-width: 300px) {
+  .person-details-form__identity {
+    grid-template-columns: 120px minmax(0, 1fr);
+    justify-items: stretch;
+    align-items: center;
+  }
+
+  .person-details-form__identity .person-card__avatar {
+    justify-self: start;
+  }
 }
 
 .person-gender__options {
@@ -3161,6 +3207,11 @@ h1 {
   .detail-panel--person-details .detail-panel__close {
     top: max(8px, env(safe-area-inset-top));
     right: max(8px, env(safe-area-inset-right));
+  }
+
+  .detail-panel--person-details .person-details-form__identity {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
   }
 
   .detail-panel--person-details .relative-form .form-actions {
