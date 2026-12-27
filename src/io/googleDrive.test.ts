@@ -17,14 +17,20 @@ describe('parseGoogleDriveFileId', () => {
       parseGoogleDriveFileId('https://drive.google.com/open?id=xyz-987'),
     ).toBe('xyz-987')
     expect(
-      parseGoogleDriveFileId('https://docs.google.com/file/d/id-from-docs/edit'),
+      parseGoogleDriveFileId(
+        'https://docs.google.com/file/d/id-from-docs/edit',
+      ),
     ).toBe('id-from-docs')
   })
 
   it('returns null for unsupported links', () => {
     expect(parseGoogleDriveFileId('not-a-url')).toBeNull()
-    expect(parseGoogleDriveFileId('https://example.com/file/d/abc/view')).toBeNull()
-    expect(parseGoogleDriveFileId('https://drive.google.com/drive/folders/1')).toBeNull()
+    expect(
+      parseGoogleDriveFileId('https://example.com/file/d/abc/view'),
+    ).toBeNull()
+    expect(
+      parseGoogleDriveFileId('https://drive.google.com/drive/folders/1'),
+    ).toBeNull()
   })
 })
 
@@ -85,7 +91,9 @@ describe('loadTreeFromGoogleDriveLink', () => {
     const nonJsonFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(metadata())
-      .mockResolvedValueOnce(new Response('<html>not json</html>', { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response('<html>not json</html>', { status: 200 }),
+      )
     await expect(
       loadTreeFromGoogleDriveLink(
         'https://drive.google.com/file/d/file-1/view',
@@ -97,7 +105,9 @@ describe('loadTreeFromGoogleDriveLink', () => {
     const invalidSchemaFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(metadata())
-      .mockResolvedValueOnce(new Response('{"version":1,"nodes":[]}', { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response('{"version":1,"nodes":[]}', { status: 200 }),
+      )
     await expect(
       loadTreeFromGoogleDriveLink(
         'https://drive.google.com/file/d/file-1/view',
@@ -106,12 +116,49 @@ describe('loadTreeFromGoogleDriveLink', () => {
       ),
     ).rejects.toMatchObject({ code: 'invalidSchema' })
   })
+
+  it('preserves the distinct migration conflict error from imported v1 files', async () => {
+    const metadata = new Response(
+      JSON.stringify({ id: 'file-1', name: 'Tree.json', capabilities: {} }),
+      { status: 200 },
+    )
+    const v1WithReservedPhotoField = JSON.stringify({
+      version: 1,
+      nodes: [
+        {
+          id: 'person-1',
+          data: { firstName: 'Anna', profilePhoto: 'photo.jpg' },
+          metaData: { layer: 0, order: 0 },
+        },
+      ],
+      edges: [],
+    })
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(metadata)
+      .mockResolvedValueOnce(new Response(v1WithReservedPhotoField))
+
+    await expect(
+      loadTreeFromGoogleDriveLink(
+        'https://drive.google.com/file/d/file-1/view',
+        'token',
+        fetchImpl,
+      ),
+    ).rejects.toMatchObject({ code: 'migrationConflict' })
+  })
 })
 
 describe('saveTreeToGoogleDriveFile', () => {
   it('saves file content through Drive upload API', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 200 }))
-    await saveTreeToGoogleDriveFile('file-id', 'token', '{"version":1}\n', fetchImpl)
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('{}', { status: 200 }))
+    await saveTreeToGoogleDriveFile(
+      'file-id',
+      'token',
+      '{"version":1}\n',
+      fetchImpl,
+    )
     expect(fetchImpl).toHaveBeenCalledWith(
       'https://www.googleapis.com/upload/drive/v3/files/file-id?uploadType=media&supportsAllDrives=true',
       expect.objectContaining({
@@ -125,7 +172,9 @@ describe('saveTreeToGoogleDriveFile', () => {
     [401, 'authRequired'],
     [403, 'permissionDenied'],
   ] as const)('maps save status %i to %s', async (status, expectedCode) => {
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status }))
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('{}', { status }))
     await expect(
       saveTreeToGoogleDriveFile('file-id', 'token', '{}', fetchImpl),
     ).rejects.toMatchObject({ code: expectedCode })

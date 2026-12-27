@@ -13,6 +13,7 @@ import DeletePersonDialog from './DeletePersonDialog'
 import FocusedFamilyView from './FocusedFamilyView'
 import OrientationIcon from './OrientationIcon'
 import { DEATH_SYMBOL } from './dateSymbols'
+import { PhotoAvatar } from '../photos/PhotoGallery'
 import { InlineNodeControls, NodeActions } from './NodeActions'
 import {
   computeLayout,
@@ -88,6 +89,7 @@ interface TreeViewProps {
   ) => boolean
   onDeletePerson: (personId: string) => void
   onMovePerson: (tree: FamilyTree, personId: string) => void
+  onOpenPhotos?: (personId: string) => void
 }
 
 interface DragPreview {
@@ -143,6 +145,7 @@ export default function TreeView({
   onUpdateMarriageDate,
   onDeletePerson,
   onMovePerson,
+  onOpenPhotos,
 }: TreeViewProps) {
   const { t, i18n } = useTranslation()
   const focusedPersonId =
@@ -1715,6 +1718,8 @@ export default function TreeView({
             />
           ) : editing && selectedPerson ? (
             <EditPersonForm
+              profilePhoto={selectedPerson.data.profilePhoto}
+              initials={`${selectedPerson.data.firstName.charAt(0)}${(selectedPerson.data.lastName ?? '').charAt(0)}`.toLocaleUpperCase()}
               firstName={firstName}
               lastName={lastName}
               gender={selectedGender}
@@ -1753,6 +1758,9 @@ export default function TreeView({
               onCancel={cancelEdit}
               onAddRelative={addRelativeFromDetails}
               onEditWeddingDate={openWeddingDateEditor}
+              onOpenPhotos={
+                onOpenPhotos ? () => onOpenPhotos(selectedPerson.id) : undefined
+              }
               onDelete={() =>
                 setDeletePreview(getDeletePreview(tree, selectedPerson.id))
               }
@@ -1847,6 +1855,13 @@ export default function TreeView({
           name={selectedName}
           preview={deletePreview}
           isOnlyPerson={tree.nodes.length === 1}
+          hasMemories={
+            Boolean(onOpenPhotos) &&
+            (tree.memories?.some((memory) =>
+              memory.personIds.includes(selectedPerson.id),
+            ) ??
+              false)
+          }
           onConfirm={() => {
             onDeletePerson(selectedPerson.id)
             setDeletePreview(null)
@@ -1965,9 +1980,7 @@ function PersonCard({
           <span className="person-card__spacer-fill" aria-hidden="true" />
         ) : (
           <>
-            <span className="person-card__avatar" aria-hidden="true">
-              {initials}
-            </span>
+            <PhotoAvatar path={person.data.profilePhoto} initials={initials} />
             <span className="person-card__copy">
               <span className="person-card__name" title={name}>
                 {cardName}
@@ -2016,6 +2029,17 @@ interface PersonFieldsProps {
   ) => void
   onDateBlur: (group: 'birth' | 'death') => void
 }
+
+type PersonNameFieldsProps = Pick<
+  PersonFieldsProps,
+  | 'firstName'
+  | 'lastName'
+  | 'error'
+  | 'errorField'
+  | 'firstNameRef'
+  | 'onFirstName'
+  | 'onLastName'
+>
 
 function PartialDateFieldset({
   idPrefix,
@@ -2180,27 +2204,16 @@ function WeddingDateForm({
   )
 }
 
-function PersonFields({
+function PersonNameFields({
   firstName,
   lastName,
-  gender,
-  dateFields,
-  dateError,
   error,
   errorField,
   firstNameRef,
   onFirstName,
   onLastName,
-  onGender,
-  onDateField,
-  onDateBlur,
-}: PersonFieldsProps) {
+}: PersonNameFieldsProps) {
   const { t } = useTranslation()
-  const [showDeathDate, setShowDeathDate] = useState(() =>
-    Boolean(
-      dateFields.death.day || dateFields.death.month || dateFields.death.year,
-    ),
-  )
   return (
     <>
       <div className="field">
@@ -2252,6 +2265,58 @@ function PersonFields({
           </span>
         )}
       </div>
+    </>
+  )
+}
+
+function PersonFields({
+  firstName,
+  lastName,
+  gender,
+  dateFields,
+  dateError,
+  error,
+  errorField,
+  firstNameRef,
+  onFirstName,
+  onLastName,
+  onGender,
+  onDateField,
+  onDateBlur,
+  identity,
+}: PersonFieldsProps & {
+  identity?: { profilePhoto?: string; initials: string }
+}) {
+  const { t } = useTranslation()
+  const [showDeathDate, setShowDeathDate] = useState(() =>
+    Boolean(
+      dateFields.death.day || dateFields.death.month || dateFields.death.year,
+    ),
+  )
+  const nameFields = (
+    <PersonNameFields
+      firstName={firstName}
+      lastName={lastName}
+      error={error}
+      errorField={errorField}
+      firstNameRef={firstNameRef}
+      onFirstName={onFirstName}
+      onLastName={onLastName}
+    />
+  )
+  return (
+    <>
+      {identity ? (
+        <div className="person-details-form__identity">
+          <PhotoAvatar
+            path={identity.profilePhoto}
+            initials={identity.initials}
+          />
+          <div className="person-details-form__name-fields">{nameFields}</div>
+        </div>
+      ) : (
+        nameFields
+      )}
       <fieldset className="person-gender">
         <legend>{t('person.gender.label')}</legend>
         <div className="person-gender__options">
@@ -2308,19 +2373,25 @@ function PersonFields({
 }
 
 function EditPersonForm({
+  profilePhoto,
+  initials,
   onSubmit,
   onCancel,
   onDelete,
   onAddRelative,
   onEditWeddingDate,
+  onOpenPhotos,
   relationSections,
   ...fields
 }: PersonFieldsProps & {
+  profilePhoto?: string
+  initials: string
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   onCancel: () => void
   onDelete: () => void
   onAddRelative: (kind: RelativeKind) => void
   onEditWeddingDate: (partnerId: string) => void
+  onOpenPhotos?: () => void
   relationSections: Array<{
     kind: RelativeKind
     title: string
@@ -2342,7 +2413,18 @@ function EditPersonForm({
         onSubmit={onSubmit}
         noValidate
       >
-        <PersonFields {...fields} />
+        <PersonFields {...fields} identity={{ profilePhoto, initials }} />
+        {onOpenPhotos && (
+          <div className="person-details-form__photos">
+            <button
+              className="button button--ghost"
+              type="button"
+              onClick={onOpenPhotos}
+            >
+              {t('photos.open')}
+            </button>
+          </div>
+        )}
         <div className="relations">
           {relationSections.map((section) => (
             <div className="relations__group" key={section.title}>

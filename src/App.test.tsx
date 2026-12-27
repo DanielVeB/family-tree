@@ -59,12 +59,16 @@ describe('start tree and add a relative', () => {
       name: 'Vertical view',
     })
     expect(verticalButton).toHaveAttribute('aria-pressed', 'true')
-    expect(verticalButton.querySelector('.orientation-icon')).toBeInTheDocument()
+    expect(
+      verticalButton.querySelector('.orientation-icon'),
+    ).toBeInTheDocument()
     const horizontalButton = screen.getByRole('button', {
       name: 'Horizontal view',
     })
     expect(horizontalButton).toHaveAttribute('aria-pressed', 'false')
-    expect(horizontalButton.querySelector('.orientation-icon')).toBeInTheDocument()
+    expect(
+      horizontalButton.querySelector('.orientation-icon'),
+    ).toBeInTheDocument()
 
     cleanup()
     window.localStorage.removeItem('family-tree-orientation')
@@ -252,7 +256,9 @@ describe('start tree and add a relative', () => {
     await user.click(screen.getByRole('button', { name: 'Anna' }))
     expect(screen.queryByRole('button', { name: 'Wedding dates' })).toBeNull()
     await user.click(getPersonActionButton('Anna', 'info'))
-    await user.click(screen.getByRole('button', { name: 'Wedding date with Jan: Not set' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Wedding date with Jan: Not set' }),
+    )
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByLabelText('First name')).toHaveValue('Anna')
     await user.click(
@@ -262,7 +268,11 @@ describe('start tree and add a relative', () => {
     await user.type(document.getElementById('wedding-date-month')!, '6')
     await user.type(document.getElementById('wedding-date-year')!, '2001')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByRole('button', { name: 'Wedding date with Jan: Jun 23, 2001' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', {
+        name: 'Wedding date with Jan: Jun 23, 2001',
+      }),
+    ).toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
@@ -274,7 +284,11 @@ describe('start tree and add a relative', () => {
     await user.clear(document.getElementById('wedding-date-year')!)
     await user.type(document.getElementById('wedding-date-year')!, '2002')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByRole('button', { name: 'Wedding date with Jan: 2002' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', {
+        name: 'Wedding date with Jan: 2002',
+      }),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByText('Jun 23, 2001')).toBeInTheDocument()
 
@@ -303,9 +317,9 @@ describe('start tree and add a relative', () => {
       await startTree(user, 'Anna')
       await user.click(screen.getByRole('button', { name: 'Anna' }))
       await user.click(screen.getByRole('button', { name: 'Add child' }))
-      expect(screen.getByRole('complementary', { name: 'Anna' })).not.toHaveClass(
-        'detail-panel--person-details',
-      )
+      expect(
+        screen.getByRole('complementary', { name: 'Anna' }),
+      ).not.toHaveClass('detail-panel--person-details')
       await user.click(screen.getByRole('button', { name: 'Cancel' }))
       await user.click(getPersonActionButton('Anna', 'info'))
       expect(screen.getByRole('complementary', { name: 'Anna' })).toHaveClass(
@@ -338,7 +352,9 @@ describe('start tree and add a relative', () => {
       screen.queryByText('Chosen from the first name. You can change it.'),
     ).not.toBeInTheDocument()
     await user.type(
-      within(screen.getByRole('group', { name: 'Date of birth' })).getByLabelText('Year'),
+      within(
+        screen.getByRole('group', { name: 'Date of birth' }),
+      ).getByLabelText('Year'),
       '1948',
     )
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -517,7 +533,9 @@ describe('start tree and add a relative', () => {
     await user.click(getPersonActionButton('Jan', 'info'))
     expect(screen.getByLabelText('First name')).toHaveValue('Jan')
     expect(
-      within(screen.getByRole('group', { name: 'Date of birth' })).getByLabelText('Year'),
+      within(
+        screen.getByRole('group', { name: 'Date of birth' }),
+      ).getByLabelText('Year'),
     ).toHaveValue('1948')
     expect(screen.getByRole('radio', { name: 'Female' })).toBeChecked()
   })
@@ -635,9 +653,7 @@ describe('start tree and add a relative', () => {
       screen.getByRole('button', { name: 'Łucja Żółć' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Maja' })).toBeInTheDocument()
-    expect(
-      screen.getByText('Zmiany nie zostały zapisane'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Zmiany nie zostały zapisane')).toBeInTheDocument()
     await waitFor(() => {
       expect(
         screen.getByRole('button', { name: 'Importuj drzewo z pliku' }),
@@ -710,6 +726,35 @@ describe('start tree and add a relative', () => {
     expect(screen.getByText('Not exported yet')).toBeInTheDocument()
   })
 
+  it('explains legacy photo-field conflicts without replacing the tree', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
+    await user.type(screen.getByLabelText('First name'), 'Anna')
+    await user.click(screen.getByRole('button', { name: 'Create tree' }))
+
+    const input =
+      document.querySelector<HTMLInputElement>('input[type="file"]')!
+    fireEvent.change(input, {
+      target: {
+        files: [
+          makeFile(
+            JSON.stringify({
+              version: 1,
+              nodes: [],
+              edges: [],
+              memories: 'legacy extension',
+            }),
+          ),
+        ],
+      },
+    })
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'This older file contains photo or memory fields that cannot be safely converted.',
+    )
+    expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
+  })
+
   it('shows the empty state after importing a tree with no people', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -743,6 +788,57 @@ describe('start tree and add a relative', () => {
     const afterChange = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(afterChange)
     expect(afterChange.defaultPrevented).toBe(true)
+  })
+
+  it('hides stored memories and photos for locally imported trees', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    const file = makeFile(
+      JSON.stringify({
+        version: 2,
+        photoFolderId: 'old-folder',
+        nodes: [
+          {
+            id: 'a',
+            data: {
+              firstName: 'Anna',
+              dateOfBirth: '1980',
+              profilePhoto: 'profile.jpg',
+              birthPhotos: ['birth.jpg'],
+            },
+            metaData: { layer: 0, order: 0 },
+          },
+        ],
+        edges: [],
+        memories: [
+          {
+            id: 'm',
+            title: 'Fictional memory',
+            date: '1990',
+            personIds: ['a'],
+          },
+        ],
+      }),
+    )
+    fireEvent.change(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      {
+        target: { files: [file] },
+      },
+    )
+    const person = await screen.findByRole('button', { name: 'Anna' })
+    await user.click(person)
+    const info = person
+      .closest('.person-card')
+      ?.querySelector<HTMLButtonElement>('.person-card__control--info')
+    if (!info) throw new Error('Missing person info action')
+    await user.click(info)
+    expect(
+      screen.queryByRole('button', { name: 'Photos and memories' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(screen.queryByText('Fictional memory')).not.toBeInTheDocument()
+    expect(screen.queryByText('Photo unavailable')).not.toBeInTheDocument()
   })
 
   it('preselects smart connections and asks when there are multiple other parents', async () => {
@@ -1203,9 +1299,7 @@ describe('edit and delete people', () => {
     expect(screen.queryByRole('heading', { name: 'Łucja Żółć' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Mia' }))
     expect(screen.getAllByText('Łucja Żółć')).toHaveLength(1)
-    expect(
-      screen.getByText('Zmiany nie zostały zapisane'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Zmiany nie zostały zapisane')).toBeInTheDocument()
     expect(
       screen.getByText('Zaktualizowano imię i nazwisko'),
     ).toBeInTheDocument()
@@ -1241,14 +1335,19 @@ describe('edit and delete people', () => {
     await screen.findByRole('dialog', { name: 'Name your file' })
     await user.click(screen.getByRole('button', { name: 'Export' }))
     await openDeleteDialogFromInfo(user, 'Anna')
-    expect(getPersonActionButton('Anna', 'info')).toHaveAttribute('title', 'Info')
+    expect(getPersonActionButton('Anna', 'info')).toHaveAttribute(
+      'title',
+      'Info',
+    )
     const dialog = screen.getByRole('alertdialog', { name: 'Delete Anna?' })
     expect(dialog).toHaveTextContent(
       '2 relationships will be removed along with this person.',
     )
     expect(dialog).not.toHaveTextContent('split into')
     await waitFor(() =>
-      expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus(),
+      expect(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      ).toHaveFocus(),
     )
     await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Anna' })).toBeInTheDocument()
@@ -1295,7 +1394,9 @@ describe('edit and delete people', () => {
     expect(onlyPersonDialog).toHaveTextContent(
       'This is the only person in the tree. The tree will be empty afterwards.',
     )
-    await user.click(within(onlyPersonDialog).getByRole('button', { name: 'Cancel' }))
+    await user.click(
+      within(onlyPersonDialog).getByRole('button', { name: 'Cancel' }),
+    )
     await openDeleteDialogFromInfo(user, 'Jan')
     await user.click(getDeleteConfirmButton())
     expect(
@@ -1574,7 +1675,9 @@ describe('edit and delete people', () => {
       buttons: 1,
     })
 
-    expect(document.querySelector('.person-card--drag-ghost')).toBeInTheDocument()
+    expect(
+      document.querySelector('.person-card--drag-ghost'),
+    ).toBeInTheDocument()
     expect(siblingCard).toHaveClass('person-card--drag-connected')
 
     fireEvent.pointerUp(canvas, {
@@ -1624,7 +1727,10 @@ function makeFile(
   return file
 }
 
-async function startTree(user: ReturnType<typeof userEvent.setup>, name: string) {
+async function startTree(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
   await user.click(screen.getByRole('button', { name: 'Start a new tree' }))
   await user.type(screen.getByLabelText('First name'), name)
   await user.click(screen.getByRole('button', { name: 'Create tree' }))
@@ -1672,9 +1778,10 @@ function getTreeViewportTransform() {
   const surface = document.querySelector<HTMLElement>('.tree-surface')
   if (!surface) throw new Error('Missing tree surface')
   const transform = surface.style.transform
-  const match = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/.exec(
-    transform,
-  )
+  const match =
+    /translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/.exec(
+      transform,
+    )
   if (!match) throw new Error(`Unexpected transform: ${transform}`)
   return {
     x: Number.parseFloat(match[1]!),

@@ -99,6 +99,8 @@ The core component of the app.
 - Hover (desktop): border becomes `--border-strong`
 - Selected: 2px `--ring` outline
 - Avatar fallback: initials on `--tint-faint` background
+- When a profile photo is available, crop it to the existing circular avatar;
+  keep the initials fallback if the photo cannot be loaded.
 - In the person-centered mini tree, the selected card has an info action in place of its connection count; the person's name and dates are not repeated above the tree.
 
 ### Panel (detail view, forms, dialogs)
@@ -111,6 +113,14 @@ The core component of the app.
 - Use the editable name fields as the person-details heading, show gender choices with labeled icons, and use the timeline's death symbol on the death-date add button.
 - Show a compact calendar action beside each partner's name for adding or editing their wedding date, with a 44px touch target.
 - The family calendar uses the panel treatment, with a month grid, clear selected-day and event indicators, and readable lists of recent and upcoming events. On mobile it scrolls as a bottom sheet; on desktop it fits within the viewport.
+- The photos and memories editor follows the panel treatment and scrolls
+  within the viewport. Use bordered photo tiles and a prominent add-photo tile
+  instead of path inputs; show memory photos directly on each memory card.
+  Make sharing requirements and errors clear. Read-only viewers can see
+  photos and memories without edit controls.
+- Timeline photos use bordered, rounded frames with contained images and
+  readable placeholders when unavailable. The timeline remains usable on
+  small screens with up to three photos and optional notes.
 
 ### Inputs
 

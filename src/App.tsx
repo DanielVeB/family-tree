@@ -16,6 +16,8 @@ import ReplaceTreeDialog from './components/ReplaceTreeDialog'
 import TreeView from './components/TreeView'
 import ViewModeSwitch from './components/ViewModeSwitch'
 import TimelineDialog from './timeline/TimelineDialog'
+import PhotosDialog from './photos/PhotosDialog'
+import { PhotoProvider } from './photos/PhotoGallery'
 import CalendarDialog from './calendar/CalendarDialog'
 import WelcomeTree from './components/WelcomeTree'
 import {
@@ -29,7 +31,7 @@ import {
   startTreeDownload,
   type ExportTarget,
 } from './io/exportTree'
-import { parseTreeFile } from './io/importTree'
+import { parseTreeFileDetailed } from './io/importTree'
 import {
   GoogleDriveError,
   loadTreeFromGoogleDriveLink,
@@ -42,6 +44,17 @@ import {
   type GoogleDriveAuthToken,
 } from './io/googleDriveAuth'
 import { saveRecentDriveFile } from './io/recentDriveFiles'
+import {
+  loadGoogleDrivePhoto,
+  parseGoogleDriveFolderId,
+} from './io/googleDrivePhotos'
+import {
+  createEmptyTreeInGoogleDriveFolder,
+  GoogleDriveFolderError,
+  inspectGoogleDriveFolder,
+  uploadGoogleDriveFolderImage,
+  type GoogleDriveFolderInspection,
+} from './io/googleDriveFolder'
 import {
   addFirstPerson,
   addSpacerNode,
@@ -64,6 +77,12 @@ import { type LayoutOrientation } from './layout/computeLayout'
 const orientationStorageKey = 'family-tree-orientation'
 const viewModeStorageKey = 'family-tree-view-mode'
 const compactHeaderBreakpoint = 1024
+const loadPhoto = (
+  folderId: string,
+  path: string,
+  token: string,
+  signal: AbortSignal,
+) => loadGoogleDrivePhoto(folderId, path, token, fetch, signal)
 
 type ViewMode = 'focused' | 'canvas'
 
@@ -105,7 +124,7 @@ interface AppState {
   exportedRevision: number | null
   exportedAt: Date | null
   exportTarget: ExportTarget | null
-  driveSource: GoogleDriveSource | null
+  driveSource: DriveTreeSource | null
   loadedFromFile: boolean
   viewKey: number
   undo: {
@@ -119,6 +138,12 @@ interface AppState {
     hasUnexportedEditOrDelete: boolean
   } | null
   hasUnexportedEditOrDelete: boolean
+}
+
+type DriveTreeSource = GoogleDriveSource & {
+  folderId?: string
+  folderName?: string
+  canUpload?: boolean
 }
 
 type AppAction =
@@ -142,7 +167,7 @@ type AppAction =
       type: 'imported'
       tree: FamilyTree
       exportTarget: ExportTarget | null
-      driveSource: GoogleDriveSource | null
+      driveSource: DriveTreeSource | null
     }
 
 function reducer(state: AppState, action: AppAction): AppState {
@@ -168,8 +193,8 @@ function reducer(state: AppState, action: AppAction): AppState {
         revision: state.revision + 1,
         exportedRevision: state.exportedRevision,
         exportedAt: state.exportedAt,
-        exportTarget: null,
-        driveSource: null,
+        exportTarget: state.driveSource?.folderId ? state.exportTarget : null,
+        driveSource: state.driveSource?.folderId ? state.driveSource : null,
         loadedFromFile: false,
         viewKey: state.viewKey,
         undo: null,
@@ -351,6 +376,7 @@ function App() {
     () => window.innerWidth < compactHeaderBreakpoint,
   )
   const [showTimeline, setShowTimeline] = useState(false)
+  const [photosPersonId, setPhotosPersonId] = useState<string | null>(null)
   const [showCalendar, setShowCalendar] = useState(false)
   const calendarFromMenuRef = useRef(false)
   const [orientation, setOrientation] = useState<LayoutOrientation>(() =>
@@ -367,8 +393,12 @@ function App() {
     tree: FamilyTree
     fileName: string
     exportTarget: ExportTarget | null
-    driveSource: GoogleDriveSource | null
+    driveSource: DriveTreeSource | null
     driveLink?: string
+  } | null>(null)
+  const [pendingFolder, setPendingFolder] = useState<{
+    folder: GoogleDriveFolderInspection
+    link: string
   } | null>(null)
   const [pendingExport, setPendingExport] = useState<{
     text: string
@@ -584,7 +614,10 @@ function App() {
     clearToast()
     dispatch({
       type: 'create',
-      tree: addFirstPerson(createEmptyTree(), name),
+      tree: addFirstPerson(
+        state.driveSource?.folderId ? state.tree : createEmptyTree(),
+        name,
+      ),
     })
     setShowNewTreeDialog(false)
   }
@@ -828,8 +861,12 @@ function App() {
     showToast({ kind: 'export-error' })
   }
 
-  async function ensureDriveAccessToken(): Promise<string | null> {
-    if (driveAuthToken && driveAuthToken.expiresAt > Date.now() + 5_000) {
+  async function ensureDriveAccessToken(force = false): Promise<string | null> {
+    if (
+      !force &&
+      driveAuthToken &&
+      driveAuthToken.expiresAt > Date.now() + 5_000
+    ) {
       return driveAuthToken.accessToken
     }
     try {
@@ -1009,7 +1046,7 @@ function App() {
     tree: FamilyTree
     fileName: string
     exportTarget: ExportTarget | null
-    driveSource: GoogleDriveSource | null
+    driveSource: DriveTreeSource | null
     driveLink?: string
   }) {
     clearToast()
@@ -1027,8 +1064,9 @@ function App() {
       !imported.driveSource ||
       !imported.driveLink ||
       saveRecentDriveFile({
-        fileId: imported.driveSource.fileId,
-        fileName: imported.driveSource.fileName,
+        fileId: imported.driveSource.folderId ?? imported.driveSource.fileId,
+        fileName:
+          imported.driveSource.folderName ?? imported.driveSource.fileName,
         link: imported.driveLink,
       })
     showToast({
@@ -1040,9 +1078,14 @@ function App() {
   async function importFile(file: File | undefined) {
     if (!file) return
     try {
-      const result = parseTreeFile(await file.text())
+      const result = parseTreeFileDetailed(await file.text())
       if (!result.ok) {
-        showToast({ kind: 'import-error' })
+        showToast({
+          kind:
+            result.reason === 'migrationConflict'
+              ? 'migration-conflict'
+              : 'import-error',
+        })
         return
       }
       const imported = {
@@ -1071,6 +1114,40 @@ function App() {
       return
     }
     try {
+      if (parseGoogleDriveFolderId(link)) {
+        const folder = await inspectGoogleDriveFolder(link, accessToken)
+        if (!folder.treeFile) {
+          if (hasUnexportedChanges) {
+            setPendingFolder({ folder, link })
+          } else {
+            await createFolderTree(folder, link, accessToken)
+          }
+          return
+        }
+        const loaded = await loadTreeFromGoogleDriveLink(
+          folder.treeFile.link,
+          accessToken,
+        )
+        const filename = normalizeFileName(loaded.source.fileName)
+        const imported = {
+          tree: loaded.tree,
+          fileName: loaded.source.fileName,
+          exportTarget: filename.ok
+            ? { name: filename.name, confirmed: false }
+            : null,
+          driveSource: {
+            ...loaded.source,
+            canEdit: loaded.source.canEdit && folder.canAddChildren,
+            folderId: folder.folderId,
+            folderName: folder.folderName,
+            canUpload: folder.canAddChildren,
+          },
+          driveLink: link,
+        }
+        if (hasUnexportedChanges) setPendingImport(imported)
+        else applyImport(imported)
+        return
+      }
       const importedFromDrive = await loadTreeFromGoogleDriveLink(
         link,
         accessToken,
@@ -1093,7 +1170,9 @@ function App() {
       }
       applyImport(imported)
     } catch (error) {
-      if (error instanceof GoogleDriveError) {
+      if (error instanceof GoogleDriveFolderError) {
+        handleFolderError(error)
+      } else if (error instanceof GoogleDriveError) {
         if (error.code === 'invalidLink')
           showToast({ kind: 'drive-link-error' })
         else if (
@@ -1103,6 +1182,8 @@ function App() {
           showToast({ kind: 'drive-open-access-error' })
         } else if (error.code === 'invalidJson') {
           showToast({ kind: 'drive-open-json-error' })
+        } else if (error.code === 'migrationConflict') {
+          showToast({ kind: 'migration-conflict' })
         } else if (error.code === 'invalidSchema') {
           showToast({ kind: 'drive-open-schema-error' })
         } else if (error.code === 'authRequired') {
@@ -1118,6 +1199,75 @@ function App() {
     }
   }
 
+  function handleFolderError(error: unknown) {
+    if (error instanceof GoogleDriveFolderError) {
+      if (error.code === 'multipleJsonFiles') {
+        showToast({ kind: 'drive-folder-multiple' })
+      } else if (error.code === 'folderChanged') {
+        showToast({ kind: 'drive-folder-changed' })
+      } else if (error.code === 'authRequired') {
+        showToast({ kind: 'drive-sign-in-failed' })
+      } else if (
+        error.code === 'invalidFolderLink' ||
+        error.code === 'notFolder'
+      ) {
+        showToast({ kind: 'drive-link-error' })
+      } else if (
+        error.code === 'notFound' ||
+        error.code === 'permissionDenied'
+      ) {
+        showToast({ kind: 'drive-open-access-error' })
+      } else {
+        showToast({ kind: 'drive-folder-create-error' })
+      }
+    } else {
+      showToast({ kind: 'drive-folder-create-error' })
+    }
+  }
+
+  async function createFolderTree(
+    folder: GoogleDriveFolderInspection,
+    link: string,
+    accessToken: string,
+  ) {
+    const created = await createEmptyTreeInGoogleDriveFolder(
+      folder.folderId,
+      accessToken,
+    )
+    const filename = normalizeFileName(created.treeFile.name)
+    applyImport({
+      tree: created.tree,
+      fileName: created.treeFile.name,
+      exportTarget: filename.ok
+        ? { name: filename.name, confirmed: false }
+        : null,
+      driveSource: {
+        fileId: created.treeFile.id,
+        fileName: created.treeFile.name,
+        canEdit: created.treeFile.canEdit && folder.canAddChildren,
+        folderId: folder.folderId,
+        folderName: folder.folderName,
+        canUpload: folder.canAddChildren,
+      },
+      driveLink: link,
+    })
+  }
+
+  async function confirmFolderImport() {
+    if (!pendingFolder || driveLinkBusy) return
+    const { folder, link } = pendingFolder
+    setPendingFolder(null)
+    setDriveLinkBusy(true)
+    try {
+      const token = await ensureDriveAccessToken()
+      if (token) await createFolderTree(folder, link, token)
+    } catch (error) {
+      handleFolderError(error)
+    } finally {
+      setDriveLinkBusy(false)
+    }
+  }
+
   function handleImportSelection(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
@@ -1126,6 +1276,7 @@ function App() {
 
   const cancelImportConfirmation = useCallback(() => {
     setPendingImport(null)
+    setPendingFolder(null)
     if (showDriveLinkDialog) return
     window.requestAnimationFrame(() => {
       if (window.innerWidth < compactHeaderBreakpoint) {
@@ -1164,7 +1315,7 @@ function App() {
         : t('driveConnectionReadOnly')
     : null
 
-  return (
+  const app = (
     <div className="app-shell">
       <header className="top-bar">
         <div className="top-bar__navigation">
@@ -1235,7 +1386,12 @@ function App() {
                 ref={exportButtonRef}
                 className={`button button--ghost export-button${status === 'never' || status === 'dirty' ? ' export-button--dirty' : ''}`}
                 type="button"
-                disabled={exportBusy}
+                disabled={
+                  exportBusy ||
+                  Boolean(
+                    state.driveSource?.folderId && !state.driveSource.canEdit,
+                  )
+                }
                 aria-label={
                   state.driveSource
                     ? t('driveSaveButtonLabel')
@@ -1331,7 +1487,12 @@ function App() {
                 ref={exportButtonRef}
                 className={`button button--ghost export-button top-bar__primary-action${hasUnexportedChanges ? ' export-button--dirty' : ''}`}
                 type="button"
-                disabled={exportBusy}
+                disabled={
+                  exportBusy ||
+                  Boolean(
+                    state.driveSource?.folderId && !state.driveSource.canEdit,
+                  )
+                }
                 aria-label={
                   state.driveSource
                     ? t('driveSaveButtonLabel')
@@ -1469,6 +1630,14 @@ function App() {
           <div className="empty-state__content">
             <h1>{t('welcomeTitle')}</h1>
             <p>{t('welcomeDescription')}</p>
+            {state.driveSource?.folderId && (
+              <p>
+                {t('driveLink.folderConnected', {
+                  name:
+                    state.driveSource.folderName ?? state.driveSource.fileName,
+                })}
+              </p>
+            )}
             <div className="empty-state__actions">
               <button
                 id="start-new-tree"
@@ -1515,6 +1684,9 @@ function App() {
             onUpdateMarriageDate={editMarriageDate}
             onDeletePerson={removePerson}
             onMovePerson={movePerson}
+            onOpenPhotos={
+              state.driveSource?.folderId ? setPhotosPersonId : undefined
+            }
           />
         </main>
       )}
@@ -1539,9 +1711,12 @@ function App() {
         aria-label={t('importButtonLabel')}
         onChange={handleImportSelection}
       />
-      {pendingImport && (
+      {(pendingImport || pendingFolder) && (
         <ReplaceTreeDialog
-          onReplace={() => applyImport(pendingImport)}
+          onReplace={() => {
+            if (pendingImport) applyImport(pendingImport)
+            else void confirmFolderImport()
+          }}
           onCancel={cancelImportConfirmation}
         />
       )}
@@ -1552,7 +1727,7 @@ function App() {
           onCancel={cancelHomeConfirmation}
         />
       )}
-      {showDriveLinkDialog && !pendingImport && (
+      {showDriveLinkDialog && !pendingImport && !pendingFolder && (
         <DriveLinkDialog
           busy={driveLinkBusy}
           onOpen={(link) => {
@@ -1566,7 +1741,37 @@ function App() {
       {showTimeline && (
         <TimelineDialog
           tree={state.tree}
+          showMemories={Boolean(state.driveSource?.folderId)}
           onClose={() => setShowTimeline(false)}
+        />
+      )}
+      {photosPersonId && state.driveSource?.folderId && (
+        <PhotosDialog
+          tree={state.tree}
+          initialPersonId={photosPersonId}
+          canEdit={state.driveSource.canEdit}
+          canUpload={Boolean(
+            state.driveSource.canUpload && state.driveSource.canEdit,
+          )}
+          onUpload={async (file) => {
+            const token = await ensureDriveAccessToken()
+            if (!token || !state.driveSource?.folderId)
+              throw new Error('Google Drive authorization required')
+            return uploadGoogleDriveFolderImage(
+              state.driveSource.folderId,
+              file,
+              token,
+            )
+          }}
+          onChange={(tree) => {
+            if (tree === state.tree) return
+            clearToast()
+            dispatch({ type: 'edit-person', tree })
+            const person = tree.nodes.find(({ id }) => id === photosPersonId)
+            if (person)
+              showToast({ kind: 'edit', name: getDisplayName(person) }, 10_000)
+          }}
+          onClose={() => setPhotosPersonId(null)}
         />
       )}
       {showCalendar && (
@@ -1600,6 +1805,19 @@ function App() {
         }}
       />
     </div>
+  )
+
+  return (
+    <PhotoProvider
+      folderId={state.driveSource?.folderId}
+      token={hasValidDriveToken ? driveAuthToken?.accessToken : undefined}
+      loadPhoto={loadPhoto}
+      onConnect={() => {
+        void ensureDriveAccessToken(true)
+      }}
+    >
+      {app}
+    </PhotoProvider>
   )
 }
 

@@ -72,6 +72,22 @@ describe('translations', () => {
     await i18n.changeLanguage('en')
   })
 
+  it('uses the correct photo count plurals in English and Polish', async () => {
+    await i18n.changeLanguage('en')
+    expect(
+      [0, 1, 2].map((count) =>
+        i18n.t('photos.photoCount', { count, limit: 3 }),
+      ),
+    ).toEqual(['0 / 3 photos', '1 / 3 photo', '2 / 3 photos'])
+    await i18n.changeLanguage('pl')
+    expect(
+      [0, 1, 2].map((count) =>
+        i18n.t('photos.photoCount', { count, limit: 3 }),
+      ),
+    ).toEqual(['0 / 3 zdjęć', '1 / 3 zdjęcie', '2 / 3 zdjęcia'])
+    await i18n.changeLanguage('en')
+  })
+
   it('provides all calendar plural forms in both languages', () => {
     const pluralBases = [
       ...new Set(

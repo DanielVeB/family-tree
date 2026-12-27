@@ -21,7 +21,7 @@ describe('family tree operations', () => {
     })
     expect(empty.nodes).toEqual([])
     expect(tree).toMatchObject({
-      version: 1,
+      version: 2,
       nodes: [
         {
           id: expect.any(String),
@@ -119,7 +119,9 @@ describe('family tree operations', () => {
       undefined,
       'right',
     )
-    const secondId = tree.nodes.find(({ data }) => data.firstName === 'Second')!.id
+    const secondId = tree.nodes.find(
+      ({ data }) => data.firstName === 'Second',
+    )!.id
 
     const withSpacer = addSpacerNode(tree, firstId, 'right')
     const spacer = withSpacer.nodes.find(isSpacerNode)
@@ -465,7 +467,7 @@ describe('tree schema', () => {
     },
     {
       ...validTree,
-      version: 2,
+      version: 3,
     },
     {
       ...validTree,

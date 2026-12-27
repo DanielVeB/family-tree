@@ -1113,6 +1113,13 @@ h1 {
   background: var(--tint-faint);
   color: var(--muted);
   font-size: 14px;
+  overflow: hidden;
+}
+
+.person-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .person-card__name {
@@ -1361,6 +1368,10 @@ h1 {
   max-height: 50dvh;
   padding: 24px 16px 16px;
   overflow-y: auto;
+}
+
+.detail-panel--person-details {
+  container-type: inline-size;
 }
 
 .detail-panel__close {
@@ -1688,16 +1699,58 @@ h1 {
   font-size: 22px;
 }
 
-.person-details-form > .field {
-  max-width: calc(100% - 52px);
+.person-details-form {
+  padding-top: 48px;
+}
+
+.person-details-form__identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 16px;
+}
+
+.person-details-form__identity .person-card__avatar {
+  width: 120px;
+  height: 120px;
+  flex-basis: 120px;
+  font-size: 32px;
+}
+
+.person-details-form__name-fields {
+  width: 100%;
+  min-width: 0;
+}
+
+.person-details-form__name-fields > .field {
+  max-width: 100%;
   margin-bottom: 12px;
 }
 
-.person-details-form > .field input {
+.person-details-form__name-fields > .field input {
   font-size: 28px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.9px;
+}
+
+.person-details-form__photos {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+
+@container (min-width: 300px) {
+  .person-details-form__identity {
+    grid-template-columns: 120px minmax(0, 1fr);
+    justify-items: stretch;
+    align-items: center;
+  }
+
+  .person-details-form__identity .person-card__avatar {
+    justify-self: start;
+  }
 }
 
 .person-gender__options {
@@ -2142,6 +2195,339 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.photos-gallery {
+  display: grid;
+  width: 100%;
+  justify-items: center;
+  gap: 8px;
+}
+
+.photos-gallery__items {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 8px;
+}
+
+.photos-gallery__item {
+  display: grid;
+  min-width: 0;
+  min-height: 120px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--tint-faint);
+  color: var(--muted);
+}
+
+.photos-gallery__item img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+
+.photos-gallery__items--timeline {
+  aspect-ratio: 2 / 1;
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.photos-gallery--timeline .photos-gallery__item--timeline {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.photos-gallery--timeline .photos-gallery__item--timeline img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+
+.photos-gallery--timeline
+  .photos-gallery__item--timeline
+  img.photos-gallery__blurred {
+  position: absolute;
+  inset: 0;
+  filter: blur(16px);
+  transform: scale(1.06);
+}
+
+.photos-gallery--timeline
+  .photos-gallery__item--timeline
+  img.photos-gallery__foreground {
+  position: relative;
+  z-index: 1;
+  object-fit: contain;
+  object-position: 50% 42%;
+}
+
+.photos-dialog {
+  width: min(100%, 640px);
+  max-height: calc(
+    100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.photos-dialog h2,
+.photos-dialog h3 {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.photos-dialog h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.9px;
+}
+
+.photos-dialog h3,
+.photos-dialog h4 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.photos-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.photos-dialog-content > p {
+  color: var(--muted);
+}
+
+.photos-person,
+.photos-wedding,
+.photos-memory-editor {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.photos-wedding {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.photos-memory-editor {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.photos-memory-editor > .field,
+.photos-memory-editor > fieldset,
+.photo-tiles {
+  width: 100%;
+}
+
+.photo-tiles__label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.photo-tiles__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.photo-tiles__photo {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+
+.photo-tiles__photo .photos-gallery__item {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.photo-tiles__photo img {
+  max-height: 100%;
+}
+
+.photo-tiles__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--cream);
+  color: var(--oak);
+  font: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.photo-tiles__add {
+  display: grid;
+  min-width: 0;
+  min-height: 96px;
+  aspect-ratio: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--tint-faint);
+  color: var(--oak);
+  font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.photo-tiles__add > span:first-child {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.photo-tiles__add:focus-visible,
+.photo-tiles__remove:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.photo-tiles__add:disabled,
+.photo-tiles__remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.photo-tiles__count {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@media (hover: hover) {
+  .photo-tiles__add:not(:disabled):hover,
+  .photo-tiles__remove:not(:disabled):hover {
+    background: var(--tint-hover);
+  }
+}
+
+.photos-person-option {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.photos-person-option input {
+  width: 20px;
+  height: 20px;
+}
+
+.photos-memories ul {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.photos-memories li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.photos-memories li > span {
+  width: 100%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.photos-memories li > p {
+  width: 100%;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.photos-delete-confirm {
+  position: fixed;
+  z-index: 31;
+  top: 50%;
+  left: 50%;
+  width: min(calc(100% - 48px), 480px);
+  max-height: calc(100dvh - 48px);
+  padding: 24px;
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--cream);
+}
+
+.photos-dialog label {
+  overflow-wrap: anywhere;
+}
+
+.photos-dialog fieldset {
+  min-width: 0;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.photos-dialog section {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.photos-dialog textarea,
+.photos-dialog select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--cream);
+  color: var(--oak);
+  font: inherit;
+}
+
+.photos-dialog textarea:focus-visible,
+.photos-dialog select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 .timeline-dialog__marker {
   display: grid;
   width: 52px;
@@ -2247,21 +2633,11 @@ h1 {
   flex: 1 1 120px;
 }
 
-.timeline-dialog__speed {
-  margin-top: 16px;
+.timeline-dialog__navigation {
+  margin: 8px 0;
 }
 
-.timeline-dialog__speed-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.timeline-dialog__speed input {
+.timeline-dialog__navigation input {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -2269,9 +2645,64 @@ h1 {
   accent-color: var(--oak);
 }
 
-.timeline-dialog__speed input:focus-visible {
+.timeline-dialog__navigation input:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
+}
+
+.timeline-dialog__speed {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.timeline-dialog__speed-button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+.timeline-dialog__speed-menu {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 8px);
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--cream);
+}
+
+.timeline-dialog__speed-option {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--oak);
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline-dialog__speed-option[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--tint-faint);
+}
+
+.timeline-dialog__speed-option:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .timeline-dialog__speed-option:hover {
+    background: var(--tint-hover);
+  }
 }
 
 .timeline-dialog__empty {
@@ -2645,6 +3076,11 @@ h1 {
 }
 
 @media (max-width: 639px) {
+  .photos-dialog {
+    align-self: end;
+    padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+  }
+
   .top-bar__navigation {
     gap: 4px;
   }
@@ -2771,6 +3207,11 @@ h1 {
   .detail-panel--person-details .detail-panel__close {
     top: max(8px, env(safe-area-inset-top));
     right: max(8px, env(safe-area-inset-right));
+  }
+
+  .detail-panel--person-details .person-details-form__identity {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
   }
 
   .detail-panel--person-details .relative-form .form-actions {

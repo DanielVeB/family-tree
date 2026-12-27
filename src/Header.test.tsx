@@ -240,7 +240,7 @@ describe('mobile header', () => {
         }),
       )
       await user.type(
-        screen.getByLabelText('Google Drive file link'),
+        screen.getByLabelText('Google Drive file or folder link'),
         'https://drive.google.com/file/d/fake-id/view',
       )
       await user.click(screen.getByRole('button', { name: 'Open link' }))

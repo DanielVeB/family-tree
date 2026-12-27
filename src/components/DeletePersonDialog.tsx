@@ -6,6 +6,7 @@ interface DeletePersonDialogProps {
   name: string
   preview: DeletePreview
   isOnlyPerson: boolean
+  hasMemories?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -14,6 +15,7 @@ export default function DeletePersonDialog({
   name,
   preview,
   isOnlyPerson,
+  hasMemories = false,
   onConfirm,
   onCancel,
 }: DeletePersonDialogProps) {
@@ -25,6 +27,7 @@ export default function DeletePersonDialog({
   const descriptionIds = [
     'delete-person-description',
     showSplitWarning ? 'delete-split-description' : null,
+    hasMemories ? 'delete-memories-description' : null,
   ]
     .filter(Boolean)
     .join(' ')
@@ -84,6 +87,11 @@ export default function DeletePersonDialog({
         {showSplitWarning && (
           <p id="delete-split-description">
             {t('deleteSplit', { count: preview.partCount })}
+          </p>
+        )}
+        {hasMemories && (
+          <p id="delete-memories-description">
+            {t('photos.deletePersonWarning')}
           </p>
         )}
         <div className="form-actions">

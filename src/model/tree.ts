@@ -18,6 +18,47 @@ export const SaveHistoryEntrySchema = z
   .passthrough()
 export type SaveHistoryEntry = z.infer<typeof SaveHistoryEntrySchema>
 
+function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const code = character.charCodeAt(0)
+    return code < 32 || code === 127
+  })
+}
+
+export function isSafePhotoPath(path: string): boolean {
+  const parts = path.split('/')
+  return (
+    path.length > 0 &&
+    !/^[a-z]:\//iu.test(path) &&
+    !path.includes('\\') &&
+    !hasControlCharacter(path) &&
+    parts.every((part) => part.length > 0 && part !== '.' && part !== '..')
+  )
+}
+
+export const PhotoPathSchema = z.string().refine(isSafePhotoPath)
+export const PhotoFolderIdSchema = z
+  .string()
+  .refine(
+    (id) =>
+      id.trim().length > 0 &&
+      !id.includes('/') &&
+      !id.includes('\\') &&
+      !hasControlCharacter(id),
+  )
+export const PhotoListSchema = z.array(PhotoPathSchema).max(3)
+export const MemorySchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().refine((title) => title.trim().length > 0),
+    date: PartialDateSchema,
+    notes: z.string().optional(),
+    personIds: z.array(z.string().min(1)).min(1),
+    photos: PhotoListSchema.optional(),
+  })
+  .passthrough()
+export type Memory = z.infer<typeof MemorySchema>
+
 const PersonDataSchema = z
   .object({
     firstName: z.string().trim().min(1).max(100),
@@ -25,6 +66,8 @@ const PersonDataSchema = z
     gender: GenderSchema.optional(),
     dateOfBirth: PartialDateSchema.optional(),
     dateOfDeath: PartialDateSchema.optional(),
+    profilePhoto: PhotoPathSchema.optional(),
+    birthPhotos: PhotoListSchema.optional(),
   })
   .passthrough()
 
@@ -62,15 +105,18 @@ const EdgeSchema = z.discriminatedUnion('type', [
       to: z.string().min(1),
       type: z.literal('marriage'),
       dateOfMarriage: PartialDateSchema.optional(),
+      photos: PhotoListSchema.optional(),
     })
     .passthrough(),
 ])
 
 export const TreeSchema = z
   .object({
-    version: z.literal(1),
+    version: z.union([z.literal(1), z.literal(2)]),
     nodes: z.array(NodeSchema),
     edges: z.array(EdgeSchema),
+    photoFolderId: PhotoFolderIdSchema.optional(),
+    memories: z.array(MemorySchema).optional(),
     metaData: z
       .object({
         saveHistory: z.array(SaveHistoryEntrySchema).optional(),
@@ -90,6 +136,29 @@ export const TreeSchema = z
         })
       }
       nodeIds.add(node.id)
+    })
+
+    const memoryIds = new Set<string>()
+    tree.memories?.forEach((memory, index) => {
+      if (memoryIds.has(memory.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['memories', index, 'id'],
+          message: 'duplicateMemory',
+        })
+      }
+      memoryIds.add(memory.id)
+      const people = new Set<string>()
+      memory.personIds.forEach((id, personIndex) => {
+        if (!nodeIds.has(id) || people.has(id)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['memories', index, 'personIds', personIndex],
+            message: !nodeIds.has(id) ? 'unknownNode' : 'duplicatePerson',
+          })
+        }
+        people.add(id)
+      })
     })
 
     const edgeKeys = new Set<string>()
@@ -166,8 +235,40 @@ export type PersonNode = z.infer<typeof NodeSchema>
 export type TreeEdge = z.infer<typeof EdgeSchema>
 export type FamilyTree = z.infer<typeof TreeSchema>
 
+type MigrationResult =
+  { ok: true; value: unknown } | { ok: false; reason: 'migrationConflict' }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function migrateTreeV1(value: unknown): MigrationResult {
+  if (!isRecord(value) || value.version !== 1) return { ok: true, value }
+  const has = (record: Record<string, unknown>, key: string) =>
+    Object.hasOwn(record, key)
+  const nodes = Array.isArray(value.nodes) ? value.nodes : []
+  const edges = Array.isArray(value.edges) ? value.edges : []
+  if (
+    has(value, 'photoFolderId') ||
+    has(value, 'memories') ||
+    nodes.some(
+      (node) =>
+        isRecord(node) &&
+        isRecord(node.data) &&
+        (has(node.data, 'profilePhoto') || has(node.data, 'birthPhotos')),
+    ) ||
+    edges.some(
+      (edge) =>
+        isRecord(edge) && edge.type === 'marriage' && has(edge, 'photos'),
+    )
+  ) {
+    return { ok: false, reason: 'migrationConflict' }
+  }
+  return { ok: true, value: { ...value, version: 2 } }
+}
+
 export function createEmptyTree(): FamilyTree {
-  return { version: 1, nodes: [], edges: [] }
+  return { version: 2, nodes: [], edges: [] }
 }
 
 export function appendSaveHistory(
@@ -184,7 +285,10 @@ export function appendSaveHistory(
     ...tree,
     metaData: {
       ...(currentMetaData ?? {}),
-      saveHistory: [...currentHistory, { savedAt: savedAt.toISOString(), target }],
+      saveHistory: [
+        ...currentHistory,
+        { savedAt: savedAt.toISOString(), target },
+      ],
     },
   }
 }
@@ -290,6 +394,10 @@ export type TreeOperationErrorCode =
   | 'invalidConnectionAnswer'
   | 'invalidDate'
   | 'unknownMarriage'
+  | 'invalidPhoto'
+  | 'invalidMemory'
+  | 'unknownMemory'
+  | 'migrationConflict'
 
 export class TreeOperationError extends Error {
   constructor(readonly code: TreeOperationErrorCode) {
@@ -396,6 +504,141 @@ export function updateMarriageDate(
     edges[edgeIndex] = { ...edge, dateOfMarriage }
   }
   return { ...tree, edges }
+}
+
+function upgradeForPhotos(tree: FamilyTree): FamilyTree {
+  if (tree.version === 2) return tree
+  const migration = migrateTreeV1(tree)
+  if (!migration.ok) throw new TreeOperationError('migrationConflict')
+  return TreeSchema.parse(migration.value)
+}
+
+function sameStrings(first: string[] | undefined, second: string[]): boolean {
+  return (
+    (first?.length ?? 0) === second.length &&
+    second.every((value, index) => first?.[index] === value)
+  )
+}
+
+export function updatePhotoFolder(
+  tree: FamilyTree,
+  folderId: string | undefined,
+): FamilyTree {
+  if (
+    folderId !== undefined &&
+    !PhotoFolderIdSchema.safeParse(folderId).success
+  ) {
+    throw new TreeOperationError('invalidPhoto')
+  }
+  const current = upgradeForPhotos(tree)
+  if (current.photoFolderId === folderId) return tree
+  const result = { ...current }
+  if (folderId === undefined) delete result.photoFolderId
+  else result.photoFolderId = folderId
+  return result
+}
+
+export function updatePersonPhotos(
+  tree: FamilyTree,
+  personId: string,
+  profilePhoto: string | undefined,
+  birthPhotos: string[],
+): FamilyTree {
+  if (
+    (profilePhoto !== undefined &&
+      !PhotoPathSchema.safeParse(profilePhoto).success) ||
+    !PhotoListSchema.safeParse(birthPhotos).success
+  ) {
+    throw new TreeOperationError('invalidPhoto')
+  }
+  const current = upgradeForPhotos(tree)
+  const index = current.nodes.findIndex(({ id }) => id === personId)
+  if (index < 0) throw new TreeOperationError('unknownPerson')
+  const person = current.nodes[index]!
+  if (
+    person.data.profilePhoto === profilePhoto &&
+    sameStrings(person.data.birthPhotos, birthPhotos)
+  )
+    return tree
+  const data = { ...person.data }
+  if (profilePhoto === undefined) delete data.profilePhoto
+  else data.profilePhoto = profilePhoto
+  if (birthPhotos.length === 0) delete data.birthPhotos
+  else data.birthPhotos = [...birthPhotos]
+  const nodes = [...current.nodes]
+  nodes[index] = { ...person, data }
+  return { ...current, nodes }
+}
+
+export function updateMarriagePhotos(
+  tree: FamilyTree,
+  firstId: string,
+  secondId: string,
+  photos: string[],
+): FamilyTree {
+  if (!PhotoListSchema.safeParse(photos).success) {
+    throw new TreeOperationError('invalidPhoto')
+  }
+  const current = upgradeForPhotos(tree)
+  const index = current.edges.findIndex(
+    (edge) =>
+      edge.type === 'marriage' &&
+      ((edge.from === firstId && edge.to === secondId) ||
+        (edge.from === secondId && edge.to === firstId)),
+  )
+  if (index < 0) throw new TreeOperationError('unknownMarriage')
+  const edge = current.edges[index]!
+  if (edge.type !== 'marriage') throw new TreeOperationError('unknownMarriage')
+  if (sameStrings(edge.photos, photos)) return tree
+  const updated = { ...edge }
+  if (photos.length === 0) delete updated.photos
+  else updated.photos = [...photos]
+  const edges = [...current.edges]
+  edges[index] = updated
+  return { ...current, edges }
+}
+
+export function upsertMemory(tree: FamilyTree, memory: Memory): FamilyTree {
+  const parsed = MemorySchema.safeParse(memory)
+  if (!parsed.success) throw new TreeOperationError('invalidMemory')
+  const current = upgradeForPhotos(tree)
+  const index = (current.memories ?? []).findIndex(({ id }) => id === memory.id)
+  const existing = current.memories?.[index]
+  const unknownFields = existing
+    ? Object.fromEntries(
+        Object.entries(existing).filter(
+          ([key]) =>
+            !['id', 'title', 'date', 'notes', 'personIds', 'photos'].includes(
+              key,
+            ),
+        ),
+      )
+    : {}
+  const updated = {
+    ...unknownFields,
+    ...parsed.data,
+    personIds: [...parsed.data.personIds],
+    ...(parsed.data.photos ? { photos: [...parsed.data.photos] } : {}),
+  }
+  const memories = [...(current.memories ?? [])]
+  if (index < 0) memories.push(updated)
+  else memories[index] = updated
+  const result = { ...current, memories }
+  if (!TreeSchema.safeParse(result).success) {
+    throw new TreeOperationError('invalidMemory')
+  }
+  return result
+}
+
+export function deleteMemory(tree: FamilyTree, id: string): FamilyTree {
+  const current = upgradeForPhotos(tree)
+  if (!current.memories?.some((memory) => memory.id === id)) {
+    throw new TreeOperationError('unknownMemory')
+  }
+  return {
+    ...current,
+    memories: current.memories.filter((memory) => memory.id !== id),
+  }
 }
 
 export function getCoParentsOf(tree: FamilyTree, personId: string): string[] {
@@ -677,6 +920,16 @@ export function deletePerson(tree: FamilyTree, personId: string): FamilyTree {
     ...tree,
     nodes: tree.nodes.filter(({ id }) => id !== personId),
     edges: [...edgesWithoutDeleted, ...bridgeEdges],
+    ...(tree.version === 2 && tree.memories
+      ? {
+          memories: tree.memories
+            .map((memory) => ({
+              ...memory,
+              personIds: memory.personIds.filter((id) => id !== personId),
+            }))
+            .filter((memory) => memory.personIds.length > 0),
+        }
+      : {}),
   })
 }
 
@@ -961,7 +1214,10 @@ export function addSpacerNode(
   return {
     ...tree,
     nodes,
-    edges: [...tree.edges, { from: selectedId, to: person.id, type: 'sibling' }],
+    edges: [
+      ...tree.edges,
+      { from: selectedId, to: person.id, type: 'sibling' },
+    ],
   }
 }
 

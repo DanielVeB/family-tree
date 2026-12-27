@@ -7,7 +7,6 @@ import emptyNodesFile from './fixtures/empty-nodes.json?raw'
 import emptyFile from './fixtures/empty.json?raw'
 import nonJsonFile from './fixtures/non-json.json?raw'
 import wrongShapeFile from './fixtures/wrong-shape.json?raw'
-import wrongVersionFile from './fixtures/wrong-version.json?raw'
 
 describe('parseTreeFile', () => {
   it('round-trips an exported file byte-for-byte, including Polish names', () => {
@@ -186,7 +185,7 @@ describe('parseTreeFile', () => {
     emptyFile,
     nonJsonFile,
     wrongShapeFile,
-    wrongVersionFile,
+    '{"version":3,"nodes":[],"edges":[]}',
     '{"version":1,"nodes":[{"id":"person","data":{"firstName":""}}],"edges":[]}',
   ])('returns the same failure for invalid input %j', (text) => {
     expect(parseTreeFile(text)).toEqual({ ok: false })
