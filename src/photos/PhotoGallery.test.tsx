@@ -10,7 +10,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
 import '../i18n'
 import { GoogleDrivePhotoError } from '../io/googleDrivePhotos'
-import { PhotoAvatar, PhotoGallery, PhotoProvider } from './PhotoGallery'
+import {
+  PhotoAvatar,
+  PhotoGallery,
+  PhotoProvider,
+  TimelinePhotoCollage,
+} from './PhotoGallery'
 
 afterEach(() => {
   cleanup()
@@ -302,5 +307,115 @@ describe('Drive photo presentation', () => {
     finish(new Blob(['image'], { type: 'image/png' }))
     await new Promise((resolve) => window.setTimeout(resolve, 0))
     expect(createUrl).not.toHaveBeenCalled()
+  })
+
+  it('hides the timeline photo section when there are no photos', () => {
+    render(
+      <PhotoProvider
+        folderId="folder"
+        token="token"
+        loadPhoto={async () => new Blob()}
+        onConnect={() => {}}
+      >
+        <TimelinePhotoCollage paths={[]} />
+      </PhotoProvider>,
+    )
+    expect(
+      document.querySelector('.photos-gallery--timeline'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('uses a 2:1 frame and adapts tile widths to loaded image dimensions', async () => {
+    let urlCount = 0
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => `blob:collage-${urlCount++}`),
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    render(
+      <PhotoProvider
+        folderId="folder"
+        token="token"
+        loadPhoto={async () => new Blob(['image'], { type: 'image/png' })}
+        onConnect={() => {}}
+      >
+        <TimelinePhotoCollage paths={['one.jpg', 'two.jpg']} />
+      </PhotoProvider>,
+    )
+
+    const images = await screen.findAllByRole('img')
+    const dimensions = [
+      [900, 1600],
+      [1600, 900],
+    ]
+    images.forEach((image, index) => {
+      Object.defineProperty(image, 'naturalWidth', {
+        configurable: true,
+        value: dimensions[index]![0],
+      })
+      Object.defineProperty(image, 'naturalHeight', {
+        configurable: true,
+        value: dimensions[index]![1],
+      })
+      fireEvent.load(image)
+    })
+
+    const frame = document.querySelector(
+      '.photos-gallery__items--timeline',
+    ) as HTMLElement
+    await waitFor(() =>
+      expect(frame.style.gridTemplateColumns).toBe(
+        '0.5625fr 1.7777777777777777fr',
+      ),
+    )
+    expect(frame).toHaveClass('photos-gallery__items--pair')
+    expect(frame).toHaveStyle({ aspectRatio: '2 / 1' })
+  })
+
+  it('layers a portrait photo over its blurred fill copy in the timeline', async () => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => 'blob:portrait'),
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    render(
+      <PhotoProvider
+        folderId="folder"
+        token="token"
+        loadPhoto={async () => new Blob(['image'], { type: 'image/png' })}
+        onConnect={() => {}}
+      >
+        <TimelinePhotoCollage paths={['portrait.jpg']} />
+      </PhotoProvider>,
+    )
+    const image = await screen.findByRole('img', { name: 'Photo 1' })
+    Object.defineProperty(image, 'naturalWidth', {
+      configurable: true,
+      value: 800,
+    })
+    Object.defineProperty(image, 'naturalHeight', {
+      configurable: true,
+      value: 1200,
+    })
+    fireEvent.load(image)
+
+    await waitFor(() => {
+      expect(
+        document.querySelector(
+          '.photos-gallery__item--timeline .photos-gallery__blurred',
+        ),
+      ).toBeInTheDocument()
+    })
+    expect(
+      document.querySelector(
+        '.photos-gallery__item--timeline .photos-gallery__foreground',
+      ),
+    ).toHaveAttribute('alt', 'Photo 1')
   })
 })

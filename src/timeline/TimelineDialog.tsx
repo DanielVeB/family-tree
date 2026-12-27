@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { DEATH_SYMBOL } from '../components/dateSymbols'
 import { formatPartialDate } from '../model/dates'
 import type { FamilyTree } from '../model/tree'
-import { PhotoGallery } from '../photos/PhotoGallery'
+import { TimelinePhotoCollage } from '../photos/PhotoGallery'
 import { getTimelineEvents, type TimelineEvent } from './timeline'
 
 interface TimelineDialogProps {
@@ -397,7 +397,7 @@ export default function TimelineDialog({
                 {formattedDate}
               </time>
               {currentEvent.photos && currentEvent.photos.length > 0 && (
-                <PhotoGallery paths={currentEvent.photos} />
+                <TimelinePhotoCollage paths={currentEvent.photos} />
               )}
             </div>
             <p className="timeline-dialog__progress">

@@ -9,6 +9,11 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GoogleDrivePhotoError } from '../io/googleDrivePhotos'
+import {
+  getTimelineCollageLayout,
+  getTimelinePhotoPlacement,
+  type PhotoDimensions,
+} from './timelineCollage'
 
 interface PhotoContextValue {
   configured: boolean
@@ -356,6 +361,137 @@ export function PhotoGallery({ paths }: { paths: string[] }) {
       <div className="photos-gallery__items">
         {paths.map((path, index) => (
           <GalleryPhoto key={`${index}-${path}`} path={path} index={index} />
+        ))}
+      </div>
+      <PhotoGalleryActions />
+    </div>
+  )
+}
+
+function TimelineGalleryPhoto({
+  path,
+  index,
+  singlePortrait,
+  placement,
+  onDimensions,
+}: {
+  path: string
+  index: number
+  singlePortrait: boolean
+  placement: { gridColumn?: string; gridRow?: string }
+  onDimensions: (index: number, dimensions: PhotoDimensions) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const { element, source, failed, error, context, fail } = usePhoto(path)
+  const reportDimensions = (image: HTMLImageElement) => {
+    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+      onDimensions(index, {
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      })
+    }
+  }
+  const alt = t('photos.imageAlt', {
+    number: new Intl.NumberFormat(i18n.language).format(index + 1),
+  })
+
+  return (
+    <span
+      ref={element}
+      className="photos-gallery__item photos-gallery__item--timeline"
+      style={placement}
+    >
+      {source ? (
+        <>
+          {singlePortrait && (
+            <img
+              className="photos-gallery__blurred"
+              src={source}
+              alt=""
+              aria-hidden="true"
+              onLoad={(event) => reportDimensions(event.currentTarget)}
+            />
+          )}
+          <img
+            className={
+              singlePortrait ? 'photos-gallery__foreground' : undefined
+            }
+            src={source}
+            alt={alt}
+            onLoad={(event) => reportDimensions(event.currentTarget)}
+            onError={fail}
+          />
+        </>
+      ) : (
+        <span>
+          {failed || !context?.connected
+            ? t(error ?? 'photos.unavailable')
+            : '…'}
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function TimelinePhotoCollage({ paths }: { paths: string[] }) {
+  const pathsKey = JSON.stringify(paths)
+  const [dimensionState, setDimensionState] = useState<{
+    pathsKey: string
+    values: Array<PhotoDimensions | undefined>
+  }>({ pathsKey, values: paths.map(() => undefined) })
+  const dimensions =
+    dimensionState.pathsKey === pathsKey
+      ? dimensionState.values
+      : paths.map(() => undefined)
+  const layout = useMemo(
+    () => getTimelineCollageLayout(paths.map((_, index) => dimensions[index])),
+    [dimensions, paths],
+  )
+
+  const reportDimensions = (index: number, photoDimensions: PhotoDimensions) =>
+    setDimensionState((current) => {
+      const currentValues =
+        current.pathsKey === pathsKey
+          ? current.values
+          : paths.map(() => undefined)
+      if (
+        currentValues[index]?.width === photoDimensions.width &&
+        currentValues[index]?.height === photoDimensions.height
+      ) {
+        return current
+      }
+      const next = [...currentValues]
+      next[index] = photoDimensions
+      return { pathsKey, values: next }
+    })
+
+  if (paths.length === 0) return null
+
+  return (
+    <div className="photos-gallery photos-gallery--timeline">
+      <div
+        className={`photos-gallery__items photos-gallery__items--timeline photos-gallery__items--${layout.kind}`}
+        style={{
+          aspectRatio: '2 / 1',
+          gridTemplateColumns: layout.columnWeights
+            .map((weight) => `${weight}fr`)
+            .join(' '),
+          gridTemplateRows:
+            layout.kind === 'three-landscapes' ||
+            layout.kind === 'two-landscapes-one-portrait'
+              ? 'repeat(2, minmax(0, 1fr))'
+              : 'minmax(0, 1fr)',
+        }}
+      >
+        {paths.map((path, index) => (
+          <TimelineGalleryPhoto
+            key={`${index}-${path}`}
+            path={path}
+            index={index}
+            singlePortrait={layout.singlePortrait}
+            placement={getTimelinePhotoPlacement(index, layout)}
+            onDimensions={reportDimensions}
+          />
         ))}
       </div>
       <PhotoGalleryActions />
